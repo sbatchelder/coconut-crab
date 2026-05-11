@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "coconut-crab"
+version = "0.1.0"
+description = "Inspect and compare coco files"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pillow",
+    "pycocotools",
+    "tabulate",
+    "tqdm",
+]
+
+[project.scripts]
+coco-inspect = "coconut_crab.inspect.cli:main"
+coco-compare = "coconut_crab.compare.cli:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["coconut_crab*"]
