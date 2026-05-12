@@ -1,0 +1,22 @@
+# Render config for coco_b.json.
+coco_file = "examples/coco/coco_b.json"
+image_root = "examples/coco"
+output = "examples/outputs/coco-render/{FILE_STEM}.b.png"
+bbox_enable = true
+mask_enable = true
+invert_mask = false
+text = "{SOURCE_AB}:{CATEGORY}:{OBJ_ID}"
+clobber = true
+dry_run = false
+
+[style]
+default = "#00b4d8"
+bbox = "#0077b6"
+mask = "#48cae4"
+opacity = 0.32
+line_weight = 3
+text_size = 13
+text_location = "top"
+tooth = "#f8961e"
+mask_denticle = "#80ed99"
+bbox_other = "#9d4edd"

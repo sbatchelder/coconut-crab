@@ -5,28 +5,41 @@ Installable COCO inspection and comparison tools.
 ## Commands
 
 - `coco-inspect`: inspect one COCO JSON file.
-- `coco-compare render`: render two COCO files over shared images.
+- `coco-render`: render one COCO file over its images.
+- `coco-render-combo`: render two COCO files over shared image filenames.
 
 ## Layout
 
 ```text
 coconut-crab/
-├── example-data/
-│   ├── coco_a.json
-│   ├── coco_b.json
-│   ├── coco_c.json
-│   └── compare.example.toml
+├── examples/
+│   ├── configs/
+│   │   ├── render-a.example.toml
+│   │   ├── render-b.example.toml
+│   │   ├── render-c.example.toml
+│   │   └── render-combo.example.toml
+│   ├── coco/
+│   │   ├── coco_a.json
+│   │   ├── coco_b.json
+│   │   ├── coco_c.json
+│   │   └── images/
+│   │       ├── image1.png
+│   │       └── image2.png
+│   └── outputs/
+│       ├── coco-render/
+│       └── coco-render-combo/
 ├── src/
 │   └── coconut_crab/
 │       ├── compare/
 │       ├── inspect/
+│       ├── render/
 │       └── common.py
 ├── tests/
 ├── pyproject.toml
 └── README.md
 ```
 
-`data/` is for local inputs and generated outputs. `example-data/` contains
+`data/` is for local inputs and generated outputs. `examples/` contains
 small fixtures for command examples and tests.
 
 ## Installation
@@ -53,8 +66,8 @@ with annotation totals, bbox/mask availability, and one count column per
 category.
 
 ```bash
-coco-inspect example-data/coco_a.json
-coco-inspect example-data/coco_a.json -o data/inspect/example-coco.csv
+coco-inspect examples/coco/coco_a.json
+coco-inspect examples/coco/coco_a.json -o data/inspect/example-coco.csv
 ```
 
 Column options only affect the default image summary table and `--sum`.
@@ -67,29 +80,29 @@ Column options only affect the default image summary table and `--sum`.
 - `--no-cats` removes per-category count columns.
 
 ```bash
-coco-inspect example-data/coco_a.json --tablefmt simple
-coco-inspect example-data/coco_a.json --no-dims
-coco-inspect example-data/coco_a.json --no-meta
-coco-inspect example-data/coco_a.json --no-anno
-coco-inspect example-data/coco_a.json --no-anno-types
-coco-inspect example-data/coco_a.json --no-cats
+coco-inspect examples/coco/coco_a.json --tablefmt simple
+coco-inspect examples/coco/coco_a.json --no-dims
+coco-inspect examples/coco/coco_a.json --no-meta
+coco-inspect examples/coco/coco_a.json --no-anno
+coco-inspect examples/coco/coco_a.json --no-anno-types
+coco-inspect examples/coco/coco_a.json --no-cats
 ```
 
 Special views do not render the default image summary table. They are mutually
 exclusive.
 
 ```bash
-coco-inspect example-data/coco_a.json --sum
-coco-inspect example-data/coco_a.json --sum images
-coco-inspect example-data/coco_a.json --sum annotations bbox masks tooth
-coco-inspect example-data/coco_a.json --info
-coco-inspect example-data/coco_a.json --schema
-coco-inspect example-data/coco_a.json --schema extras
-coco-inspect example-data/coco_b.json --segfmt
-coco-inspect example-data/coco_a.json --images
-coco-inspect example-data/coco_a.json --list
-coco-inspect example-data/coco_a.json --labels
-coco-inspect example-data/coco_a.json --categories
+coco-inspect examples/coco/coco_a.json --sum
+coco-inspect examples/coco/coco_a.json --sum images
+coco-inspect examples/coco/coco_a.json --sum annotations bbox masks tooth
+coco-inspect examples/coco/coco_a.json --info
+coco-inspect examples/coco/coco_a.json --schema
+coco-inspect examples/coco/coco_a.json --schema extras
+coco-inspect examples/coco/coco_b.json --segfmt
+coco-inspect examples/coco/coco_a.json --images
+coco-inspect examples/coco/coco_a.json --list
+coco-inspect examples/coco/coco_a.json --labels
+coco-inspect examples/coco/coco_a.json --categories
 ```
 
 `--sum` prints a transposed field/value table for terminal output, with image
@@ -125,48 +138,100 @@ Image filters match COCO image ID, `file_name`, basename, or filename stem.
 Category filters match category ID or category name.
 
 ```bash
-coco-inspect example-data/coco_a.json --include 1 example_002
-coco-inspect example-data/coco_a.json --exclude example_001
-coco-inspect example-data/coco_a.json --include-category tooth
-coco-inspect example-data/coco_a.json --exclude-category other
+coco-inspect examples/coco/coco_a.json --include 1 image1
+coco-inspect examples/coco/coco_a.json --exclude image2
+coco-inspect examples/coco/coco_a.json --include-category tooth
+coco-inspect examples/coco/coco_a.json --exclude-category other
 ```
 
-## COCO Compare
+## COCO Render
 
-`coco-compare render` maps image IDs between two COCO files using `image_key`
-(`file_name` by default), then renders common images with both datasets'
-annotations overlaid.
-
-Render the bundled polygon-mask examples:
+`coco-render` renders one COCO file. It matches images by standard `file_name`,
+loads images from `image_root`, and writes one rendered image per selected COCO
+image.
 
 ```bash
-coco-compare render -c example-data/compare.example.toml
+coco-render -c examples/configs/render-b.example.toml
+coco-render -c examples/configs/render-b.example.toml --coco-file examples/coco/coco_c.json
+coco-render examples/coco/coco_a.json --image-root examples/coco -o 'data/render/{FILE_STEM}.png'
 ```
 
-Equivalent explicit command:
+Image filters match COCO image ID, `file_name`, basename, or filename stem.
+
+```toml
+coco_file = "examples/coco/coco_b.json"
+image_root = "examples/coco"
+output = "examples/outputs/coco-render/{FILE_STEM}.b.png"
+bbox_enable = true
+mask_enable = true
+invert_mask = false
+text = "{CATEGORY}:{OBJ_ID}"
+clobber = true
+dry_run = false
+
+[style]
+default = "#00b4d8"
+bbox = "#0077b6"
+mask = "#48cae4"
+opacity = 0.32
+line_weight = 3
+text_size = 13
+text_location = "top"
+tooth = "#f8961e"
+mask_denticle = "#80ed99"
+bbox_other = "#9d4edd"
+```
+
+Style fields are case-insensitive. `LABEL` overrides default bbox and mask
+colors for that category. `bbox_LABEL` overrides bbox color only, and
+`mask_LABEL` overrides mask color only. `opacity` is global and affects masks
+only.
+
+Output pattern standard fields:
+
+```text
+IMAGE_ID, FILE_NAME, FILE_BASENAME, FILE_STEM, FILE_SUFFIX, WIDTH, HEIGHT
+```
+
+Text pattern standard fields:
+
+```text
+ANNOTATION_ID, ANN_ID, IMAGE_ID, CATEGORY_ID, CATEGORY, LABEL, SUPERCATEGORY,
+AREA, ISCROWD, BBOX_X, BBOX_Y, BBOX_W, BBOX_H, BBOX_XMIN, BBOX_YMIN,
+BBOX_XMAX, BBOX_YMAX, FILE_NAME, FILE_BASENAME, FILE_STEM, FILE_SUFFIX, WIDTH,
+HEIGHT, SOURCE_AB, SOURCE
+```
+
+Fields are written as `{FIELD}` and are case-insensitive. If a field does not
+match a standard field, output patterns look in the image object and then
+`image.meta`. Text patterns look in the annotation object, `annotation.meta`,
+the image object, and `image.meta`, in that order. Ambiguous field names that
+differ only by case raise an error.
+
+## COCO Render Combo
+
+`coco-render-combo` renders two COCO files together. Each side is configured
+with a normal render TOML; combo rendering ignores the side `output` values and
+requires its own `-o/--output` pattern. Image matching is always by `file_name`,
+and the two render TOMLs must use the same `image_root`.
+Combo output fields use the shared standard image fields; nonstandard image
+fields may come from either side, but conflicting values raise an error.
 
 ```bash
-coco-compare render \
-  --coco-a example-data/coco_b.json \
-  --coco-b example-data/coco_c.json \
-  --name-a example-b \
-  --name-b example-c \
-  --image-root example-data \
-  --output 'data/example-compare-render/{FFID}.jpg' \
-  --mask-mode both \
-  --text "{SOURCE}:{OBJ:02}.{CATEGORY}" \
-  --provenance false \
+coco-render-combo -c examples/configs/render-combo.example.toml
+
+coco-render-combo \
+  --render-a examples/configs/render-b.example.toml \
+  --render-b examples/configs/render-c.example.toml \
+  --coco-a examples/coco/coco_b.json \
+  --coco-b examples/coco/coco_c.json \
+  -o 'examples/outputs/coco-render-combo/{FILE_STEM}.png' \
+  --color a bbox cyan \
+  --color b mask 0.45 \
   --clobber
 ```
 
-Useful filters and rendering options:
-
-```bash
-coco-compare render -c example-data/compare.example.toml --ffid-include example_001
-coco-compare render -c example-data/compare.example.toml --image-index 1 2
-coco-compare render -c example-data/compare.example.toml --mask-mode fill --text "{CATEGORY} {OBJ:05}"
-```
-
-`{FFID}` in `--output` is derived from the A-side `ffid_field` (`file_name` by
-default). `render-changed` and `render-diff` are reserved command stubs for
-later changed-only and explicit-difference renderers.
+`--color SIDE COLOR` forces all bbox and mask colors for side `a` or `b`.
+`--color SIDE bbox COLOR` forces only bbox colors. `--color SIDE mask COLOR`
+forces only mask colors, unless `COLOR` is a float from 0 to 1, in which case
+it sets mask opacity.

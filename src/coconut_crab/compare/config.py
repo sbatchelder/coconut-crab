@@ -1,177 +1,164 @@
-"""Configuration parsing for COCO comparison rendering."""
+"""Configuration parsing for combined COCO rendering."""
 
 from __future__ import annotations
 
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ..common import (
-    load_toml,
-    namespace_overrides,
-    normalize_int_list,
-    normalize_list,
-    parse_optional_template,
-)
-
-
-class ConfigError(ValueError):
-    pass
-
-
-MASK_MODES = ("none", "fill", "outline", "both")
-INVERT_MASKS = ("none", "a", "b", "both")
-IMAGE_INDEX_SIDES = ("a", "b")
-
-
-DEFAULTS: dict[str, Any] = {
-    "coco_a": None,
-    "coco_b": None,
-    "name_a": "a",
-    "name_b": "b",
-    "image_root": "data/images",
-    "output": "data/compare/rendered/{FFID}.jpg",
-    "image_key": "file_name",
-    "ffid_field": "file_name",
-    "ffid_include": None,
-    "ffid_exclude": None,
-    "image_index": None,
-    "image_index_side": "a",
-    "draw_bboxes": True,
-    "mask_mode": "none",
-    "invert_masks": "none",
-    "text": None,
-    "color_a": "cyan",
-    "color_b": "red",
-    "label_color": None,
-    "mask_alpha": 0.28,
-    "line_width": 3,
-    "clobber": False,
-    "dry_run": False,
-    "provenance": "data/logs/compare_render_{DATETIME}.json",
-}
-
-ALLOWED_KEYS = set(DEFAULTS)
+from ..common import normalize_list
+from ..render.config import ConfigError
 
 
 @dataclass(frozen=True)
-class RenderConfig:
-    coco_a: Path
-    coco_b: Path
-    name_a: str
-    name_b: str
-    image_root: Path
+class ColorOverride:
+    side: str
+    target: str | None
+    value: str
+
+
+@dataclass(frozen=True)
+class RenderComboConfig:
+    render_a: Path
+    render_b: Path
+    coco_a: Path | None
+    coco_b: Path | None
     output: str
-    image_key: str
-    ffid_field: str
-    ffid_include: list[str] | None
-    ffid_exclude: list[str] | None
-    image_index: list[int] | None
-    image_index_side: str
-    draw_bboxes: bool
-    mask_mode: str
-    invert_masks: str
-    text: str | None
-    color_a: str
-    color_b: str
-    label_colors: dict[str, str]
-    mask_alpha: float
-    line_width: int
     clobber: bool
     dry_run: bool
-    provenance: str | None
+    include: list[str] | None
+    exclude: list[str] | None
+    color_overrides: list[ColorOverride]
 
 
-def build_render_config(args: Any) -> RenderConfig:
+DEFAULTS: dict[str, Any] = {
+    "render_a": None,
+    "render_b": None,
+    "coco_a": None,
+    "coco_b": None,
+    "output": None,
+    "clobber": False,
+    "dry_run": False,
+    "include": None,
+    "exclude": None,
+}
+
+ALLOWED_KEYS = set(DEFAULTS)
+SIDES = ("a", "b")
+COLOR_TARGETS = ("bbox", "mask")
+
+
+def build_render_combo_config(args: Any) -> RenderComboConfig:
     values = DEFAULTS.copy()
-    values.update(load_toml(getattr(args, "config", None), ALLOWED_KEYS, ConfigError))
-    values.update(namespace_overrides(args))
-    return render_config_from_values(values)
+    values.update(load_combo_toml(getattr(args, "config", None)))
+    values.update(namespace_combo_overrides(args))
+    return render_combo_config_from_values(values)
 
 
-def render_config_from_values(values: dict[str, Any]) -> RenderConfig:
-    coco_a = values.get("coco_a")
-    coco_b = values.get("coco_b")
-    if not coco_a:
-        raise ConfigError("--coco-a is required unless provided by -c/--config")
-    if not coco_b:
-        raise ConfigError("--coco-b is required unless provided by -c/--config")
+def load_combo_toml(path: str | Path | None) -> dict[str, Any]:
+    if path is None:
+        return {}
 
-    ffid_include = normalize_list(values.get("ffid_include"))
-    ffid_exclude = normalize_list(values.get("ffid_exclude"))
-    if ffid_include and ffid_exclude:
-        raise ConfigError("ffid_include and ffid_exclude are mutually exclusive")
+    with Path(path).open("rb") as f:
+        values = tomllib.load(f)
 
-    image_index_side = str(values.get("image_index_side") or "a").lower()
-    if image_index_side not in IMAGE_INDEX_SIDES:
-        raise ConfigError(
-            f"image_index_side must be one of: {', '.join(IMAGE_INDEX_SIDES)}"
-        )
+    unknown = sorted(set(values) - ALLOWED_KEYS)
+    if unknown:
+        raise ConfigError(f"Unknown render-combo config field(s): {', '.join(unknown)}")
+    return values
 
-    mask_mode = str(values.get("mask_mode") or "none").lower()
-    if mask_mode not in MASK_MODES:
-        raise ConfigError(f"mask_mode must be one of: {', '.join(MASK_MODES)}")
 
-    invert_masks = str(values.get("invert_masks") or "none").lower()
-    if invert_masks not in INVERT_MASKS:
-        raise ConfigError(f"invert_masks must be one of: {', '.join(INVERT_MASKS)}")
+def namespace_combo_overrides(args: Any) -> dict[str, Any]:
+    values = vars(args).copy()
+    values.pop("config", None)
+    return {key: value for key, value in values.items() if value is not None}
 
-    mask_alpha = float(values.get("mask_alpha"))
-    if not 0.0 <= mask_alpha <= 1.0:
-        raise ConfigError("mask_alpha must be between 0 and 1")
 
-    line_width = int(values.get("line_width"))
-    if line_width < 1:
-        raise ConfigError("line_width must be >= 1")
+def render_combo_config_from_values(values: dict[str, Any]) -> RenderComboConfig:
+    render_a = values.get("render_a")
+    render_b = values.get("render_b")
+    if not render_a:
+        raise ConfigError("--render-a is required unless provided by -c/--config")
+    if not render_b:
+        raise ConfigError("--render-b is required unless provided by -c/--config")
 
     output = str(values.get("output") or "")
     if not output:
-        raise ConfigError("--output is required unless provided by -c/--config")
+        raise ConfigError("-o/--output is required unless provided by -c/--config")
 
-    return RenderConfig(
-        coco_a=Path(str(coco_a)),
-        coco_b=Path(str(coco_b)),
-        name_a=str(values.get("name_a") or "a"),
-        name_b=str(values.get("name_b") or "b"),
-        image_root=Path(str(values.get("image_root") or "data/images")),
+    include = normalize_list(values.get("include"))
+    exclude = normalize_list(values.get("exclude"))
+    if include and exclude:
+        overlap = set(include) & set(exclude)
+        if overlap:
+            raise ConfigError(
+                f"include and exclude overlap: {', '.join(sorted(overlap))}"
+            )
+
+    return RenderComboConfig(
+        render_a=Path(str(render_a)),
+        render_b=Path(str(render_b)),
+        coco_a=parse_optional_path(values.get("coco_a")),
+        coco_b=parse_optional_path(values.get("coco_b")),
         output=output,
-        image_key=str(values.get("image_key") or "file_name"),
-        ffid_field=str(values.get("ffid_field") or "file_name"),
-        ffid_include=ffid_include,
-        ffid_exclude=ffid_exclude,
-        image_index=normalize_int_list(values.get("image_index")),
-        image_index_side=image_index_side,
-        draw_bboxes=bool(values.get("draw_bboxes")),
-        mask_mode=mask_mode,
-        invert_masks=invert_masks,
-        text=parse_optional_template(values.get("text")),
-        color_a=str(values.get("color_a") or "cyan"),
-        color_b=str(values.get("color_b") or "red"),
-        label_colors=parse_label_colors(values.get("label_color")),
-        mask_alpha=mask_alpha,
-        line_width=line_width,
-        clobber=bool(values.get("clobber")),
-        dry_run=bool(values.get("dry_run")),
-        provenance=parse_optional_template(values.get("provenance")),
+        clobber=parse_bool(values.get("clobber")),
+        dry_run=parse_bool(values.get("dry_run")),
+        include=include,
+        exclude=exclude,
+        color_overrides=parse_color_overrides(values.get("color")),
     )
 
 
-def parse_label_colors(value: Any) -> dict[str, str]:
+def parse_optional_path(value: Any) -> Path | None:
     if value is None:
-        return {}
-    if isinstance(value, dict):
-        return {str(k).lower(): str(v) for k, v in value.items()}
+        return None
+    text = str(value)
+    if text.lower() in {"", "false", "none", "null"}:
+        return None
+    return Path(text)
 
-    items = value if isinstance(value, list) else [value]
-    parsed: dict[str, str] = {}
-    for item in items:
-        text = str(item)
-        if "=" not in text:
-            raise ConfigError("label_color entries must be CATEGORY=COLOR")
-        label, color = text.split("=", 1)
-        label = label.strip()
-        color = color.strip()
-        if not label or not color:
-            raise ConfigError("label_color entries must be CATEGORY=COLOR")
-        parsed[label.lower()] = color
-    return parsed
+
+def parse_bool(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    text = str(value).lower()
+    if text in {"true", "1", "yes", "on"}:
+        return True
+    if text in {"false", "0", "no", "off", "none", "null", ""}:
+        return False
+    raise ConfigError(f"Expected boolean value, got: {value!r}")
+
+
+def parse_color_overrides(value: Any) -> list[ColorOverride]:
+    if value is None:
+        return []
+    entries = value if isinstance(value, list) else [value]
+    return [parse_color_override(entry) for entry in entries]
+
+
+def parse_color_override(value: Any) -> ColorOverride:
+    if not isinstance(value, list):
+        raise ConfigError("--color expects SIDE COLOR or SIDE TARGET COLOR")
+    parts = [str(part) for part in value]
+    if len(parts) == 2:
+        side, color = parts
+        side = normalize_side(side)
+        return ColorOverride(side=side, target=None, value=color)
+    if len(parts) == 3:
+        side, target, color = parts
+        side = normalize_side(side)
+        target = target.lower()
+        if target not in COLOR_TARGETS:
+            raise ConfigError(
+                f"--color target must be one of: {', '.join(COLOR_TARGETS)}"
+            )
+        return ColorOverride(side=side, target=target, value=color)
+    raise ConfigError("--color expects SIDE COLOR or SIDE TARGET COLOR")
+
+
+def normalize_side(value: str) -> str:
+    side = value.lower()
+    if side not in SIDES:
+        raise ConfigError(f"--color side must be one of: {', '.join(SIDES)}")
+    return side

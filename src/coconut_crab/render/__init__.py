@@ -1,0 +1,2 @@
+"""Single-COCO rendering utilities."""
+

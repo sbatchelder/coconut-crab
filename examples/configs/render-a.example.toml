@@ -1,0 +1,20 @@
+# Render config for coco_a.json.
+coco_file = "examples/coco/coco_a.json"
+image_root = "examples/coco"
+output = "examples/outputs/coco-render/{FILE_STEM}.a.png"
+bbox_enable = true
+mask_enable = false
+invert_mask = false
+text = "{CATEGORY}:{OBJ_ID}"
+clobber = true
+dry_run = false
+
+[style]
+default = "#00a6fb"
+bbox = "#0077b6"
+opacity = 0.30
+line_weight = 3
+text_size = 13
+text_location = "top"
+tooth = "#f77f00"
+bbox_denticle = "#2a9d8f"

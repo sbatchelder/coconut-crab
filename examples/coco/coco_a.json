@@ -1,0 +1,134 @@
+{
+  "info": {
+    "description": "BBox-only COCO example over generated shape PNGs",
+    "version": "1.0",
+    "date_created": "2026-05-11"
+  },
+  "licenses": [],
+  "categories": [
+    {
+      "id": 1,
+      "name": "tooth",
+      "supercategory": "ichthyolith"
+    },
+    {
+      "id": 2,
+      "name": "denticle",
+      "supercategory": "ichthyolith"
+    },
+    {
+      "id": 3,
+      "name": "other",
+      "supercategory": "ichthyolith"
+    }
+  ],
+  "images": [
+    {
+      "id": 1,
+      "file_name": "images/image1.png",
+      "width": 640,
+      "height": 480,
+      "meta": {
+        "scene": "large_shapes",
+        "scan": "beta"
+      }
+    },
+    {
+      "id": 2,
+      "file_name": "images/image2.png",
+      "width": 320,
+      "height": 180,
+      "meta": {
+        "scene": "small_shapes",
+        "scan": "alpha"
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 3,
+      "image_id": 1,
+      "category_id": 1,
+      "bbox": [
+        76,
+        84,
+        166,
+        124
+      ],
+      "area": 20584,
+      "iscrowd": 0,
+      "meta": {
+        "roi": "beta-single",
+        "obj_id": 3
+      }
+    },
+    {
+      "id": 4,
+      "image_id": 1,
+      "category_id": 2,
+      "bbox": [
+        348,
+        222,
+        202,
+        142
+      ],
+      "area": 28684,
+      "iscrowd": 0,
+      "meta": {
+        "roi": "beta-group",
+        "obj_id": 4
+      }
+    },
+    {
+      "id": 5,
+      "image_id": 1,
+      "category_id": 3,
+      "bbox": [
+        250,
+        322,
+        88,
+        74
+      ],
+      "area": 6512,
+      "iscrowd": 0,
+      "meta": {
+        "roi": "beta-other",
+        "obj_id": 5
+      }
+    },
+    {
+      "id": 1,
+      "image_id": 2,
+      "category_id": 1,
+      "bbox": [
+        34,
+        44,
+        82,
+        58
+      ],
+      "area": 4756,
+      "iscrowd": 0,
+      "meta": {
+        "roi": "alpha-single",
+        "obj_id": 1
+      }
+    },
+    {
+      "id": 2,
+      "image_id": 2,
+      "category_id": 2,
+      "bbox": [
+        178,
+        48,
+        100,
+        72
+      ],
+      "area": 7200,
+      "iscrowd": 0,
+      "meta": {
+        "roi": "alpha-group",
+        "obj_id": 2
+      }
+    }
+  ]
+}

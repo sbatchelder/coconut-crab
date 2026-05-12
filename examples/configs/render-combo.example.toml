@@ -1,0 +1,7 @@
+# Render coco_b.json and coco_c.json together.
+render_a = "examples/configs/render-b.example.toml"
+render_b = "examples/configs/render-c.example.toml"
+output = "examples/outputs/coco-render-combo/{FILE_STEM}.png"
+include = ["image1", "image2"]
+clobber = true
+dry_run = false

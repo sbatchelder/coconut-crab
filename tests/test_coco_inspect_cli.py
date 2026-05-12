@@ -25,7 +25,7 @@ def write_sample_coco(tmp_path: Path) -> Path:
                 "images": [
                     {
                         "id": 1,
-                        "file_name": "FFID_A.jpg",
+                        "file_name": "sample_A.jpg",
                         "width": 640,
                         "height": 480,
                         "location": "alpha",
@@ -33,7 +33,7 @@ def write_sample_coco(tmp_path: Path) -> Path:
                     },
                     {
                         "id": 2,
-                        "file_name": "nested/FFID_B.jpg",
+                        "file_name": "nested/sample_B.jpg",
                         "width": 800,
                         "height": 600,
                         "note": "reviewed",
@@ -97,8 +97,8 @@ def test_default_table_includes_image_rows_sum_and_category_counts(tmp_path, cap
     assert code == 0
     assert err == ""
     assert "| image_id" in out
-    assert "FFID_A.jpg" in out
-    assert "nested/FFID_B.jpg" in out
+    assert "sample_A.jpg" in out
+    assert "nested/sample_B.jpg" in out
     assert "SUM" in out
     assert "2 images" in out
     assert "annotations" in out
@@ -195,14 +195,14 @@ def test_images_categories_and_filters(tmp_path, capsys):
     code, out, err = run_inspect(coco_path, capsys, "--images")
     assert code == 0
     assert err == ""
-    assert out.splitlines() == ["01: FFID_A.jpg", "02: nested/FFID_B.jpg"]
+    assert out.splitlines() == ["01: sample_A.jpg", "02: nested/sample_B.jpg"]
 
     code, out, err = run_inspect(coco_path, capsys, "--labels", "--include-category", "tooth")
     assert code == 0
     assert err == ""
     assert out.splitlines() == ["01: tooth"]
 
-    code, out, err = run_inspect(coco_path, capsys, "--include", "FFID_B", "--sum", "annotations")
+    code, out, err = run_inspect(coco_path, capsys, "--include", "sample_B", "--sum", "annotations")
     assert code == 0
     assert err == ""
     assert out == "2\n"

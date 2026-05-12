@@ -5,9 +5,5 @@ venv/
 .pytest_cache/
 *.egg-info/
 
-# data and generated outputs
-data/
-example-data/compare-render/
-*.ppm
-example-data/example_001.ppm
-example-data/example_002.ppm
+# local data and scratch outputs
+examples/outputs/

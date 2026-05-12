@@ -1,0 +1,234 @@
+{
+  "info": {
+    "description": "Polygon-mask COCO example C over generated shape PNGs",
+    "version": "1.0",
+    "date_created": "2026-05-11"
+  },
+  "licenses": [],
+  "categories": [
+    {
+      "id": 1,
+      "name": "tooth",
+      "supercategory": "ichthyolith"
+    },
+    {
+      "id": 2,
+      "name": "denticle",
+      "supercategory": "ichthyolith"
+    },
+    {
+      "id": 3,
+      "name": "other",
+      "supercategory": "ichthyolith"
+    }
+  ],
+  "images": [
+    {
+      "id": 1,
+      "file_name": "images/image1.png",
+      "width": 640,
+      "height": 480,
+      "meta": {
+        "scene": "large_shapes",
+        "scan": "beta"
+      }
+    },
+    {
+      "id": 2,
+      "file_name": "images/image2.png",
+      "width": 320,
+      "height": 180,
+      "meta": {
+        "scene": "small_shapes",
+        "scan": "alpha"
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": 203,
+      "image_id": 1,
+      "category_id": 1,
+      "bbox": [
+        79,
+        86,
+        162,
+        121
+      ],
+      "area": 19602,
+      "iscrowd": 0,
+      "meta": {
+        "roi": "beta-single",
+        "obj_id": 3
+      },
+      "segmentation": [
+        [
+          84,
+          151,
+          105,
+          110,
+          154,
+          89,
+          216,
+          101,
+          238,
+          150,
+          214,
+          187,
+          154,
+          204,
+          104,
+          188
+        ]
+      ]
+    },
+    {
+      "id": 204,
+      "image_id": 1,
+      "category_id": 2,
+      "bbox": [
+        351,
+        224,
+        198,
+        139
+      ],
+      "area": 27522,
+      "iscrowd": 0,
+      "meta": {
+        "roi": "beta-group",
+        "obj_id": 4
+      },
+      "segmentation": [
+        [
+          355,
+          298,
+          380,
+          252,
+          445,
+          230,
+          510,
+          249,
+          543,
+          304,
+          516,
+          344,
+          450,
+          358,
+          389,
+          337
+        ]
+      ]
+    },
+    {
+      "id": 205,
+      "image_id": 1,
+      "category_id": 3,
+      "bbox": [
+        253,
+        324,
+        84,
+        71
+      ],
+      "area": 5964,
+      "iscrowd": 0,
+      "meta": {
+        "roi": "beta-other",
+        "obj_id": 5
+      },
+      "segmentation": [
+        [
+          255,
+          361,
+          268,
+          338,
+          297,
+          326,
+          330,
+          340,
+          335,
+          365,
+          318,
+          386,
+          288,
+          393,
+          262,
+          380
+        ]
+      ]
+    },
+    {
+      "id": 201,
+      "image_id": 2,
+      "category_id": 1,
+      "bbox": [
+        37,
+        46,
+        78,
+        55
+      ],
+      "area": 4290,
+      "iscrowd": 0,
+      "meta": {
+        "roi": "alpha-single",
+        "obj_id": 1
+      },
+      "segmentation": [
+        [
+          41,
+          76,
+          53,
+          55,
+          78,
+          45,
+          104,
+          56,
+          112,
+          78,
+          98,
+          96,
+          69,
+          100,
+          45,
+          91
+        ]
+      ]
+    },
+    {
+      "id": 202,
+      "image_id": 2,
+      "category_id": 2,
+      "bbox": [
+        181,
+        50,
+        96,
+        69
+      ],
+      "area": 6624,
+      "iscrowd": 0,
+      "meta": {
+        "roi": "alpha-group",
+        "obj_id": 2
+      },
+      "segmentation": [
+        [
+          182,
+          86,
+          194,
+          63,
+          226,
+          51,
+          255,
+          60,
+          274,
+          84,
+          264,
+          110,
+          232,
+          116,
+          199,
+          109
+        ]
+      ]
+    }
+  ]
+}
