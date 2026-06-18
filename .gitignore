@@ -7,3 +7,6 @@ venv/
 
 # local data and scratch outputs
 examples/outputs/
+
+# misc
+TODO.md

@@ -20,15 +20,21 @@ class ColorOverride:
 
 @dataclass(frozen=True)
 class RenderComboConfig:
-    render_a: Path
-    render_b: Path
+    render_a: Path | None
+    render_b: Path | None
     coco_a: Path | None
     coco_b: Path | None
+    image_root: Path | None
     output: str
     clobber: bool
     dry_run: bool
+    bbox_enable: bool | None
+    mask_enable: bool | None
+    invert_mask: bool | None
     include: list[str] | None
     exclude: list[str] | None
+    style_a: dict[str, Any]
+    style_b: dict[str, Any]
     color_overrides: list[ColorOverride]
 
 
@@ -37,11 +43,18 @@ DEFAULTS: dict[str, Any] = {
     "render_b": None,
     "coco_a": None,
     "coco_b": None,
+    "image_root": None,
     "output": None,
     "clobber": False,
     "dry_run": False,
+    "bbox_enable": None,
+    "mask_enable": None,
+    "invert_mask": None,
     "include": None,
     "exclude": None,
+    "style-a": {},
+    "style-b": {},
+    "color": None,
 }
 
 ALLOWED_KEYS = set(DEFAULTS)
@@ -66,6 +79,9 @@ def load_combo_toml(path: str | Path | None) -> dict[str, Any]:
     unknown = sorted(set(values) - ALLOWED_KEYS)
     if unknown:
         raise ConfigError(f"Unknown render-combo config field(s): {', '.join(unknown)}")
+    for key in ("style-a", "style-b"):
+        if key in values and not isinstance(values[key], dict):
+            raise ConfigError(f"{key} must be a TOML table")
     return values
 
 
@@ -78,10 +94,17 @@ def namespace_combo_overrides(args: Any) -> dict[str, Any]:
 def render_combo_config_from_values(values: dict[str, Any]) -> RenderComboConfig:
     render_a = values.get("render_a")
     render_b = values.get("render_b")
-    if not render_a:
-        raise ConfigError("--render-a is required unless provided by -c/--config")
-    if not render_b:
-        raise ConfigError("--render-b is required unless provided by -c/--config")
+    coco_a = parse_optional_path(values.get("coco_a"))
+    coco_b = parse_optional_path(values.get("coco_b"))
+    image_root = parse_optional_path(values.get("image_root"))
+
+    if bool(render_a) != bool(render_b):
+        raise ConfigError("--render-a and --render-b must be provided together")
+    if not render_a and not (coco_a and coco_b and image_root):
+        raise ConfigError(
+            "provide --render-a/--render-b, or provide --coco-a/--coco-b "
+            "with --image-root"
+        )
 
     output = str(values.get("output") or "")
     if not output:
@@ -97,15 +120,21 @@ def render_combo_config_from_values(values: dict[str, Any]) -> RenderComboConfig
             )
 
     return RenderComboConfig(
-        render_a=Path(str(render_a)),
-        render_b=Path(str(render_b)),
-        coco_a=parse_optional_path(values.get("coco_a")),
-        coco_b=parse_optional_path(values.get("coco_b")),
+        render_a=Path(str(render_a)) if render_a else None,
+        render_b=Path(str(render_b)) if render_b else None,
+        coco_a=coco_a,
+        coco_b=coco_b,
+        image_root=image_root,
         output=output,
         clobber=parse_bool(values.get("clobber")),
         dry_run=parse_bool(values.get("dry_run")),
+        bbox_enable=parse_optional_bool(values.get("bbox_enable")),
+        mask_enable=parse_optional_bool(values.get("mask_enable")),
+        invert_mask=parse_optional_bool(values.get("invert_mask")),
         include=include,
         exclude=exclude,
+        style_a=dict(values.get("style-a") or {}),
+        style_b=dict(values.get("style-b") or {}),
         color_overrides=parse_color_overrides(values.get("color")),
     )
 
@@ -128,6 +157,12 @@ def parse_bool(value: Any) -> bool:
     if text in {"false", "0", "no", "off", "none", "null", ""}:
         return False
     raise ConfigError(f"Expected boolean value, got: {value!r}")
+
+
+def parse_optional_bool(value: Any) -> bool | None:
+    if value is None:
+        return None
+    return parse_bool(value)
 
 
 def parse_color_overrides(value: Any) -> list[ColorOverride]:

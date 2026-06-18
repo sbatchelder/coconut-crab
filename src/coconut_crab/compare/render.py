@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from dataclasses import replace
 from pathlib import Path
 from time import monotonic
 from typing import Any, Iterable
@@ -12,7 +13,9 @@ from tqdm import tqdm
 
 from ..render.config import (
     RenderConfig,
+    check_case_ambiguous_keys,
     load_render_config,
+    render_config_from_values,
     with_forced_style_color,
 )
 from ..render.engine import (
@@ -76,8 +79,8 @@ class ComboImageFieldContext:
 
 def run_render_combo(config: RenderComboConfig) -> int:
     started = monotonic()
-    render_a = load_render_config(config.render_a, coco_file=config.coco_a)
-    render_b = load_render_config(config.render_b, coco_file=config.coco_b)
+    render_a = load_combo_side_config(config, side="a")
+    render_b = load_combo_side_config(config, side="b")
     validate_image_roots(render_a, render_b)
 
     render_a, render_b = apply_color_overrides(render_a, render_b, config.color_overrides)
@@ -124,6 +127,130 @@ def run_render_combo(config: RenderComboConfig) -> int:
         f"annotations A/B: {annotations_a}/{annotations_b}; {elapsed:.2f}s."
     )
     return 0
+
+
+def load_combo_side_config(config: RenderComboConfig, *, side: str) -> RenderConfig:
+    if side == "a":
+        render_path = config.render_a
+        coco_file = config.coco_a
+        style_overrides = config.style_a
+    elif side == "b":
+        render_path = config.render_b
+        coco_file = config.coco_b
+        style_overrides = config.style_b
+    else:
+        raise ConfigError(f"Unknown combo side: {side}")
+
+    if render_path is not None:
+        render_config = load_render_config(render_path, coco_file=coco_file)
+        render_config = apply_render_overrides(render_config, config)
+        return apply_side_style_overrides(render_config, style_overrides, f"style-{side}")
+    if coco_file is None or config.image_root is None:
+        raise ConfigError(f"Side {side} requires a COCO file and image_root")
+    render_config = render_config_from_values(
+        {
+            "coco_file": coco_file,
+            "image_root": config.image_root,
+            "output": config.output,
+            "clobber": config.clobber,
+            "dry_run": config.dry_run,
+        }
+    )
+    render_config = apply_render_overrides(render_config, config)
+    return apply_side_style_overrides(render_config, style_overrides, f"style-{side}")
+
+
+def apply_render_overrides(
+    render_config: RenderConfig,
+    combo_config: RenderComboConfig,
+) -> RenderConfig:
+    values: dict[str, Any] = {}
+    if combo_config.bbox_enable is not None:
+        values["bbox_enable"] = combo_config.bbox_enable
+    if combo_config.mask_enable is not None:
+        values["mask_enable"] = combo_config.mask_enable
+    if combo_config.invert_mask is not None:
+        values["invert_mask"] = combo_config.invert_mask
+    if values:
+        return replace(render_config, **values)
+    return render_config
+
+
+def apply_side_style_overrides(
+    render_config: RenderConfig,
+    values: dict[str, Any],
+    section_name: str,
+) -> RenderConfig:
+    if not values:
+        return render_config
+
+    check_case_ambiguous_keys(values, section_name)
+    style = render_config.style
+    label_colors = dict(style.label_colors or {})
+    bbox_label_colors = dict(style.bbox_label_colors or {})
+    mask_label_colors = dict(style.mask_label_colors or {})
+
+    for raw_key, raw_value in values.items():
+        key = str(raw_key)
+        folded = key.casefold()
+        if folded == "default":
+            style = replace(style, default=str(raw_value))
+        elif folded == "opacity":
+            opacity = float(raw_value)
+            if not 0.0 <= opacity <= 1.0:
+                raise ConfigError(f"{section_name}.opacity must be between 0 and 1")
+            style = replace(style, opacity=opacity)
+        elif folded == "bbox":
+            style = replace(style, bbox_forced_color=optional_color(raw_value))
+        elif folded == "mask":
+            style = replace(style, mask_forced_color=optional_color(raw_value))
+        elif folded == "line_weight":
+            line_weight = int(raw_value)
+            if line_weight < 1:
+                raise ConfigError(f"{section_name}.line_weight must be >= 1")
+            style = replace(style, line_weight=line_weight)
+        elif folded == "text_size":
+            text_size = int(raw_value)
+            if text_size < 1:
+                raise ConfigError(f"{section_name}.text_size must be >= 1")
+            style = replace(style, text_size=text_size)
+        elif folded == "text_location":
+            text_location = str(raw_value).lower()
+            if text_location not in {"top", "bottom"}:
+                raise ConfigError(f"{section_name}.text_location must be top or bottom")
+            style = replace(style, text_location=text_location)
+        elif folded.startswith("bbox_"):
+            set_label_color(bbox_label_colors, key[5:], raw_value, section_name)
+        elif folded.startswith("mask_"):
+            set_label_color(mask_label_colors, key[5:], raw_value, section_name)
+        else:
+            set_label_color(label_colors, key, raw_value, section_name)
+
+    return replace(
+        render_config,
+        style=replace(
+            style,
+            label_colors=label_colors,
+            bbox_label_colors=bbox_label_colors,
+            mask_label_colors=mask_label_colors,
+        ),
+    )
+
+
+def optional_color(value: Any) -> str | None:
+    text = str(value)
+    return text or None
+
+
+def set_label_color(
+    target: dict[str, str],
+    label: str,
+    value: Any,
+    section_name: str,
+) -> None:
+    if not label:
+        raise ConfigError(f"{section_name} label style field must include a label")
+    target[label.casefold()] = str(value)
 
 
 def validate_image_roots(render_a: RenderConfig, render_b: RenderConfig) -> None:

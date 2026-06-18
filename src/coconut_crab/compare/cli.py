@@ -17,6 +17,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--render-b", help="Render TOML for side B")
     parser.add_argument("--coco-a", help="COCO JSON for side A; overrides render-a")
     parser.add_argument("--coco-b", help="COCO JSON for side B; overrides render-b")
+    parser.add_argument(
+        "--image-root",
+        help="Shared image root for direct --coco-a/--coco-b rendering",
+    )
     parser.add_argument("-o", "--output", help="Per-image combo output pattern")
     parser.add_argument("--include", nargs="+", help="Render only matching common images")
     parser.add_argument("--exclude", nargs="+", help="Skip matching common images")
