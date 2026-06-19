@@ -541,6 +541,7 @@ def annotation_standard_fields(
     bbox = ann.get("bbox") if isinstance(ann.get("bbox"), list) else None
     bbox_values = bbox if bbox and len(bbox) == 4 else ["", "", "", ""]
     x, y, w, h = bbox_values
+    ab = str(source_ab).upper() if source_ab else ""
 
     fields.update(
         {
@@ -561,7 +562,8 @@ def annotation_standard_fields(
             "BBOX_YMIN": y,
             "BBOX_XMAX": bbox_edge(x, w),
             "BBOX_YMAX": bbox_edge(y, h),
-            "SOURCE_AB": source_ab or "",
+            "AB": ab,
+            "SOURCE_AB": ab,
             "SOURCE": dataset.path.stem,
         }
     )

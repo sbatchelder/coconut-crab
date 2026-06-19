@@ -11,7 +11,7 @@ from coconut_crab.compare.render import (
 )
 from coconut_crab.render import cli as render_cli
 from coconut_crab.render.config import ConfigError, parse_style, parse_text_align
-from coconut_crab.render.engine import CocoDataset
+from coconut_crab.render.engine import CocoDataset, annotation_text
 
 
 def test_render_example_config_creates_outputs(tmp_path: Path, capsys):
@@ -162,6 +162,37 @@ def test_render_combo_top_level_text_overrides_both_sides():
 
     assert render_a.text == "{CATEGORY}:{OBJ_ID:03}"
     assert render_b.text == "{CATEGORY}:{OBJ_ID:03}"
+
+
+def test_render_combo_top_level_text_accepts_ab_field():
+    config = render_combo_config_from_values(
+        {
+            "render_a": "examples/configs/render-b.example.toml",
+            "render_b": "examples/configs/render-c.example.toml",
+            "output": "examples/outputs/{FILE_STEM}.png",
+            "text": "{AB}:{CATEGORY}",
+        }
+    )
+
+    render_a = load_combo_side_config(config, side="a")
+    render_b = load_combo_side_config(config, side="b")
+
+    assert render_a.text == "{AB}:{CATEGORY}"
+    assert render_b.text == "{AB}:{CATEGORY}"
+
+
+def test_annotation_text_ab_field_formats_combo_side():
+    image = {"id": 1, "file_name": "image.png", "width": 100, "height": 100}
+    annotation = {"id": 1, "image_id": 1, "category_id": 1, "bbox": [0, 0, 10, 10]}
+    dataset = _combo_dataset("a.json", image, [annotation])
+
+    assert annotation_text(
+        annotation,
+        dataset,
+        image,
+        "{AB}:{SOURCE_AB}:{CATEGORY}",
+        source_ab="a",
+    ) == "A:A:tooth"
 
 
 def test_render_combo_config_accepts_diff_only_options():
