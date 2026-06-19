@@ -32,6 +32,8 @@ class RenderComboConfig:
     mask_enable: bool | None
     invert_mask: bool | None
     text: str | None
+    diff_only: bool
+    diff_iou_threshold: float
     include: list[str] | None
     exclude: list[str] | None
     style_a: dict[str, Any]
@@ -52,6 +54,8 @@ DEFAULTS: dict[str, Any] = {
     "mask_enable": None,
     "invert_mask": None,
     "text": None,
+    "diff_only": False,
+    "diff_iou_threshold": 1.0,
     "include": None,
     "exclude": None,
     "style-a": {},
@@ -145,6 +149,9 @@ def render_combo_config_from_values(values: dict[str, Any]) -> RenderComboConfig
         mask_enable=parse_optional_bool(values.get("mask_enable")),
         invert_mask=parse_optional_bool(values.get("invert_mask")),
         text=parse_optional_template(values.get("text")),
+        diff_only=parse_bool(values.get("diff_only")),
+        diff_iou_threshold=parse_iou_threshold(
+            values.get("diff_iou_threshold", DEFAULTS["diff_iou_threshold"])),
         include=include,
         exclude=exclude,
         style_a=dict(values.get("style-a") or {}),
@@ -177,6 +184,16 @@ def parse_optional_bool(value: Any) -> bool | None:
     if value is None:
         return None
     return parse_bool(value)
+
+
+def parse_iou_threshold(value: Any) -> float:
+    try:
+        threshold = float(value)
+    except (TypeError, ValueError) as e:
+        raise ConfigError(f"Expected IoU threshold from 0 to 1, got: {value!r}") from e
+    if not 0.0 <= threshold <= 1.0:
+        raise ConfigError(f"IoU threshold must be from 0 to 1, got: {value!r}")
+    return threshold
 
 
 def parse_color_overrides(value: Any) -> list[ColorOverride]:

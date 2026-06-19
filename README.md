@@ -247,6 +247,11 @@ coco-render-combo \
   --color-a bbox cyan \
   --color-b mask 0.45 \
   --clobber
+
+coco-render-combo \
+  -c examples/configs/render-combo.example.toml \
+  --diff-only \
+  --diff-iou-threshold 1.0
 ```
 
 `--color-a COLOR` and `--color-b COLOR` force all bbox and mask colors for that
@@ -265,6 +270,8 @@ coco_b = "examples/coco/coco_c.json"
 output = "examples/outputs/coco-render-combo/{FILE_STEM}.png"
 mask_enable = false
 text = "{CATEGORY}:{OBJ_ID}"
+diff_only = true
+diff_iou_threshold = 1.0
 clobber = true
 
 [style-a]
@@ -276,8 +283,15 @@ bbox = "red"
 text_align = "bottom-left-outside"
 ```
 
-Top-level combo `bbox_enable`, `mask_enable`, `invert_mask`, and `text`
+Top-level combo `bbox_enable`, `mask_enable`, `invert_mask`, `text`,
+`diff_only`, and `diff_iou_threshold`
 override those fields for both sides. `[style-a]` and `[style-b]` support the
 same style keys as `[style]` in single-render configs. In combo style sections,
 `bbox = ...` and `mask = ...` force all bbox/mask colors for that side,
 overriding label-specific colors from the side render TOML.
+
+With `diff_only = true` or `--diff-only`, combo render draws only annotations
+that do not have a same-category bbox IoU match on the other side. Matching is
+one-to-one and category-aware. The default `diff_iou_threshold` is `1.0`.
+Mask-aware diffing is not implemented yet; use `mask_enable = false` with
+diff-only rendering.

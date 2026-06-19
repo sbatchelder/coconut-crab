@@ -4,9 +4,14 @@ from pathlib import Path
 
 from coconut_crab.compare import cli as combo_cli
 from coconut_crab.compare.config import load_combo_toml, render_combo_config_from_values
-from coconut_crab.compare.render import load_combo_side_config
+from coconut_crab.compare.render import (
+    ImagePair,
+    diff_annotations_for_pair,
+    load_combo_side_config,
+)
 from coconut_crab.render import cli as render_cli
 from coconut_crab.render.config import ConfigError, parse_style, parse_text_align
+from coconut_crab.render.engine import CocoDataset
 
 
 def test_render_example_config_creates_outputs(tmp_path: Path, capsys):
@@ -159,6 +164,90 @@ def test_render_combo_top_level_text_overrides_both_sides():
     assert render_b.text == "{CATEGORY}:{OBJ_ID:03}"
 
 
+def test_render_combo_config_accepts_diff_only_options():
+    config = render_combo_config_from_values(
+        {
+            "render_a": "examples/configs/render-b.example.toml",
+            "render_b": "examples/configs/render-c.example.toml",
+            "output": "examples/outputs/{FILE_STEM}.png",
+            "mask_enable": False,
+            "diff_only": True,
+            "diff_iou_threshold": 0.75,
+        }
+    )
+
+    assert config.diff_only is True
+    assert config.diff_iou_threshold == 0.75
+
+
+def test_render_combo_diff_only_uses_category_aware_bbox_matching():
+    image_a = {"id": 1, "file_name": "image.png", "width": 100, "height": 100}
+    image_b = {"id": 2, "file_name": "image.png", "width": 100, "height": 100}
+    coco_a = _combo_dataset(
+        "a.json",
+        image_a,
+        [
+            {"id": 1, "image_id": 1, "category_id": 1, "bbox": [0, 0, 10, 10]},
+            {"id": 2, "image_id": 1, "category_id": 1, "bbox": [20, 20, 10, 10]},
+            {"id": 3, "image_id": 1, "category_id": 2, "bbox": [50, 50, 10, 10]},
+        ],
+    )
+    coco_b = _combo_dataset(
+        "b.json",
+        image_b,
+        [
+            {"id": 4, "image_id": 2, "category_id": 1, "bbox": [0, 0, 10, 10]},
+            {"id": 5, "image_id": 2, "category_id": 2, "bbox": [20, 20, 10, 10]},
+            {"id": 6, "image_id": 2, "category_id": 2, "bbox": [70, 70, 10, 10]},
+        ],
+    )
+    config = render_combo_config_from_values(
+        {
+            "render_a": "examples/configs/render-b.example.toml",
+            "render_b": "examples/configs/render-c.example.toml",
+            "output": "examples/outputs/{FILE_STEM}.png",
+            "mask_enable": False,
+            "diff_only": True,
+        }
+    )
+
+    diff = diff_annotations_for_pair(
+        ImagePair("image.png", image_a=image_a, image_b=image_b),
+        coco_a,
+        coco_b,
+        config,
+    )
+
+    assert [ann["id"] for ann in diff.annotations_a] == [2, 3]
+    assert [ann["id"] for ann in diff.annotations_b] == [5, 6]
+
+
+def test_render_combo_diff_only_rejects_enabled_masks(tmp_path: Path, capsys):
+    config = tmp_path / "combo.toml"
+    config.write_text(
+        "\n".join(
+            [
+                'render_a = "examples/configs/render-b.example.toml"',
+                'render_b = "examples/configs/render-c.example.toml"',
+                'output = "examples/outputs/{FILE_STEM}.png"',
+            ]
+        )
+    )
+
+    code = combo_cli.main(
+        [
+            "-c",
+            str(config),
+            "--diff-only",
+            "--dry-run",
+        ]
+    )
+    captured = capsys.readouterr()
+
+    assert code == 2
+    assert "mask comparison is not implemented" in captured.err
+
+
 def test_text_align_parser_normalizes_partial_and_reordered_values():
     assert parse_text_align(None) == "top-left-outside"
     assert parse_text_align("inside") == "top-left-inside"
@@ -177,3 +266,23 @@ def test_text_align_parser_rejects_conflicting_keywords():
 
 def test_text_location_remains_supported_as_compatibility_alias():
     assert parse_style({"text_location": "bottom"}).text_align == "bottom-left-outside"
+
+
+def _combo_dataset(
+    name: str,
+    image: dict,
+    annotations: list[dict],
+) -> CocoDataset:
+    categories = [
+        {"id": 1, "name": "tooth"},
+        {"id": 2, "name": "denticle"},
+    ]
+    return CocoDataset(
+        path=Path(name),
+        raw={"images": [image], "annotations": annotations, "categories": categories},
+        images=[image],
+        images_by_id={int(image["id"]): image},
+        images_by_file_name={str(image["file_name"]): image},
+        anns_by_image_id={int(image["id"]): annotations},
+        categories_by_id={category["id"]: category for category in categories},
+    )

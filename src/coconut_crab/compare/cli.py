@@ -25,6 +25,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--include", nargs="+", help="Render only matching common images")
     parser.add_argument("--exclude", nargs="+", help="Skip matching common images")
     parser.add_argument("--text", help="Annotation text pattern for both sides")
+    parser.add_argument(
+        "--diff-only",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Draw only annotations without a same-category IoU match in the other COCO",
+    )
+    parser.add_argument(
+        "--diff-iou-threshold",
+        type=float,
+        help="IoU threshold for --diff-only bbox matching; default 1.0",
+    )
     parser.add_argument("--clobber", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--dry-run", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument(

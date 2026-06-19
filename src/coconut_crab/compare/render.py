@@ -43,6 +43,12 @@ class ImagePair:
     image_b: dict[str, Any]
 
 
+@dataclass(frozen=True)
+class DiffAnnotations:
+    annotations_a: list[dict[str, Any]]
+    annotations_b: list[dict[str, Any]]
+
+
 class ComboImageFieldContext:
     def __init__(self, pair: ImagePair) -> None:
         self.pair = pair
@@ -85,6 +91,7 @@ def run_render_combo(config: RenderComboConfig) -> int:
     validate_image_roots(render_a, render_b)
 
     render_a, render_b = apply_color_overrides(render_a, render_b, config.color_overrides)
+    validate_diff_config(config, render_a, render_b)
 
     coco_a = load_coco(render_a.coco_file)
     coco_b = load_coco(render_b.coco_file)
@@ -106,8 +113,14 @@ def run_render_combo(config: RenderComboConfig) -> int:
         desc="Rendering image pairs",
         unit="image",
     ):
-        annotations_a += len(coco_a.anns_by_image_id.get(int(pair.image_a["id"]), []))
-        annotations_b += len(coco_b.anns_by_image_id.get(int(pair.image_b["id"]), []))
+        diff_annotations = diff_annotations_for_pair(
+            pair, coco_a, coco_b, config) if config.diff_only else None
+        if diff_annotations is None:
+            annotations_a += len(coco_a.anns_by_image_id.get(int(pair.image_a["id"]), []))
+            annotations_b += len(coco_b.anns_by_image_id.get(int(pair.image_b["id"]), []))
+        else:
+            annotations_a += len(diff_annotations.annotations_a)
+            annotations_b += len(diff_annotations.annotations_b)
 
         if out_path.exists() and not config.clobber:
             skipped += 1
@@ -117,7 +130,15 @@ def run_render_combo(config: RenderComboConfig) -> int:
             rendered += 1
             continue
 
-        render_pair_image(pair, coco_a, coco_b, render_a, render_b, out_path)
+        render_pair_image(
+            pair,
+            coco_a,
+            coco_b,
+            render_a,
+            render_b,
+            out_path,
+            diff_annotations=diff_annotations,
+        )
         rendered += 1
 
     elapsed = monotonic() - started
@@ -128,6 +149,19 @@ def run_render_combo(config: RenderComboConfig) -> int:
         f"annotations A/B: {annotations_a}/{annotations_b}; {elapsed:.2f}s."
     )
     return 0
+
+
+def validate_diff_config(
+    config: RenderComboConfig,
+    render_a: RenderConfig,
+    render_b: RenderConfig,
+) -> None:
+    if not config.diff_only:
+        return
+    if render_a.mask_enable or render_b.mask_enable:
+        raise ConfigError(
+            "diff_only mask comparison is not implemented yet; set mask_enable = false"
+        )
 
 
 def load_combo_side_config(config: RenderComboConfig, *, side: str) -> RenderConfig:
@@ -411,26 +445,158 @@ def render_pair_image(
     render_a: RenderConfig,
     render_b: RenderConfig,
     out_path: Path,
+    *,
+    diff_annotations: DiffAnnotations | None = None,
 ) -> None:
     image_path = resolve_image_path(pair.image_a, render_a.image_root)
     with Image.open(image_path) as src:
         base = src.convert("RGBA")
 
+    render_dataset_a = coco_a
+    render_dataset_b = coco_b
+    if diff_annotations is not None:
+        render_dataset_a = with_pair_annotations(
+            coco_a, pair.image_a, diff_annotations.annotations_a)
+        render_dataset_b = with_pair_annotations(
+            coco_b, pair.image_b, diff_annotations.annotations_b)
+
     render_annotations_on_image(
         base,
-        coco_a,
+        render_dataset_a,
         pair.image_a,
         render_a,
         source_ab="a",
     )
     render_annotations_on_image(
         base,
-        coco_b,
+        render_dataset_b,
         pair.image_b,
         render_b,
         source_ab="b",
     )
     save_rendered_image(base, out_path)
+
+
+def diff_annotations_for_pair(
+    pair: ImagePair,
+    coco_a: CocoDataset,
+    coco_b: CocoDataset,
+    config: RenderComboConfig,
+) -> DiffAnnotations:
+    anns_a = coco_a.anns_by_image_id.get(int(pair.image_a["id"]), [])
+    anns_b = coco_b.anns_by_image_id.get(int(pair.image_b["id"]), [])
+    matched_a, matched_b = matched_annotation_indexes(
+        anns_a,
+        anns_b,
+        coco_a,
+        coco_b,
+        iou_threshold=config.diff_iou_threshold,
+    )
+    return DiffAnnotations(
+        annotations_a=[ann for i, ann in enumerate(anns_a) if i not in matched_a],
+        annotations_b=[ann for i, ann in enumerate(anns_b) if i not in matched_b],
+    )
+
+
+def matched_annotation_indexes(
+    anns_a: list[dict[str, Any]],
+    anns_b: list[dict[str, Any]],
+    coco_a: CocoDataset,
+    coco_b: CocoDataset,
+    *,
+    iou_threshold: float,
+) -> tuple[set[int], set[int]]:
+    candidates: list[tuple[float, int, int]] = []
+    for index_a, ann_a in enumerate(anns_a):
+        category_a = annotation_category_key(ann_a, coco_a)
+        bbox_a = ann_a.get("bbox")
+        if category_a is None or not valid_bbox(bbox_a):
+            continue
+        for index_b, ann_b in enumerate(anns_b):
+            if category_a != annotation_category_key(ann_b, coco_b):
+                continue
+            bbox_b = ann_b.get("bbox")
+            if not valid_bbox(bbox_b):
+                continue
+            iou = bbox_iou(bbox_a, bbox_b)
+            if iou >= iou_threshold:
+                candidates.append((iou, index_a, index_b))
+
+    candidates.sort(
+        key=lambda item: (
+            -item[0],
+            annotation_sort_id(anns_a[item[1]]),
+            annotation_sort_id(anns_b[item[2]]),
+            item[1],
+            item[2],
+        )
+    )
+    matched_a: set[int] = set()
+    matched_b: set[int] = set()
+    for _iou, index_a, index_b in candidates:
+        if index_a in matched_a or index_b in matched_b:
+            continue
+        matched_a.add(index_a)
+        matched_b.add(index_b)
+    return matched_a, matched_b
+
+
+def annotation_category_key(
+    annotation: dict[str, Any],
+    dataset: CocoDataset,
+) -> str | None:
+    category_id = annotation.get("category_id")
+    if category_id is None:
+        return None
+    category = dataset.categories_by_id.get(int(category_id))
+    if category and category.get("name") is not None:
+        return str(category["name"]).casefold()
+    return f"id:{int(category_id)}"
+
+
+def valid_bbox(value: Any) -> bool:
+    if not isinstance(value, list) or len(value) != 4:
+        return False
+    try:
+        x, y, width, height = [float(part) for part in value]
+    except (TypeError, ValueError):
+        return False
+    return width >= 0 and height >= 0 and all(
+        part == part for part in (x, y, width, height)
+    )
+
+
+def bbox_iou(bbox_a: Any, bbox_b: Any) -> float:
+    ax, ay, aw, ah = [float(part) for part in bbox_a]
+    bx, by, bw, bh = [float(part) for part in bbox_b]
+    ax2 = ax + aw
+    ay2 = ay + ah
+    bx2 = bx + bw
+    by2 = by + bh
+    intersection_w = max(0.0, min(ax2, bx2) - max(ax, bx))
+    intersection_h = max(0.0, min(ay2, by2) - max(ay, by))
+    intersection = intersection_w * intersection_h
+    union = aw * ah + bw * bh - intersection
+    if union <= 0.0:
+        return 0.0
+    return intersection / union
+
+
+def annotation_sort_id(annotation: dict[str, Any]) -> tuple[int, str]:
+    value = annotation.get("id")
+    if isinstance(value, int):
+        return (0, f"{value:020d}")
+    return (1, str(value))
+
+
+def with_pair_annotations(
+    dataset: CocoDataset,
+    image: dict[str, Any],
+    annotations: list[dict[str, Any]],
+) -> CocoDataset:
+    anns_by_image_id = dict(dataset.anns_by_image_id)
+    anns_by_image_id[int(image["id"])] = annotations
+    return replace(dataset, anns_by_image_id=anns_by_image_id)
 
 
 def preview(values: Iterable[Any], limit: int = 5) -> str:
