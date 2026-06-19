@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from dataclasses import replace
 from pathlib import Path
 from time import monotonic
@@ -34,19 +33,13 @@ from ..render.engine import (
     save_rendered_image,
 )
 from .config import ColorOverride, ConfigError, RenderComboConfig
-
-
-@dataclass(frozen=True)
-class ImagePair:
-    file_name: str
-    image_a: dict[str, Any]
-    image_b: dict[str, Any]
-
-
-@dataclass(frozen=True)
-class DiffAnnotations:
-    annotations_a: list[dict[str, Any]]
-    annotations_b: list[dict[str, Any]]
+from .diff_engine import (
+    DiffAnnotations,
+    ImagePair,
+    build_image_pairs,
+    diff_annotations_for_render,
+    select_pairs,
+)
 
 
 class ComboImageFieldContext:
@@ -113,8 +106,12 @@ def run_render_combo(config: RenderComboConfig) -> int:
         desc="Rendering image pairs",
         unit="image",
     ):
-        diff_annotations = diff_annotations_for_pair(
-            pair, coco_a, coco_b, config) if config.diff_only else None
+        diff_annotations = diff_annotations_for_render(
+            pair,
+            coco_a,
+            coco_b,
+            iou_threshold=config.diff_iou_threshold,
+        ) if config.diff_only else None
         if diff_annotations is None:
             annotations_a += len(coco_a.anns_by_image_id.get(int(pair.image_a["id"]), []))
             annotations_b += len(coco_b.anns_by_image_id.get(int(pair.image_b["id"]), []))
@@ -350,65 +347,6 @@ def is_opacity(value: str) -> bool:
     return 0.0 <= parsed <= 1.0
 
 
-def build_image_pairs(
-    coco_a: CocoDataset,
-    coco_b: CocoDataset,
-) -> tuple[list[ImagePair], dict[str, int]]:
-    file_names_a = set(coco_a.images_by_file_name)
-    file_names_b = set(coco_b.images_by_file_name)
-    common = sorted(file_names_a & file_names_b)
-    pairs = [
-        ImagePair(
-            file_name=file_name,
-            image_a=coco_a.images_by_file_name[file_name],
-            image_b=coco_b.images_by_file_name[file_name],
-        )
-        for file_name in common
-    ]
-    return pairs, {
-        "common": len(common),
-        "a_only": len(file_names_a - file_names_b),
-        "b_only": len(file_names_b - file_names_a),
-    }
-
-
-def select_pairs(
-    pairs: list[ImagePair],
-    include: list[str] | None,
-    exclude: list[str] | None,
-) -> list[ImagePair]:
-    if include:
-        missing = [
-            term
-            for term in include
-            if not any(term in pair_identifiers(pair) for pair in pairs)
-        ]
-        if missing:
-            raise ConfigError(
-                f"include value(s) did not match any common images: {', '.join(missing)}"
-            )
-
-    include_set = set(include or [])
-    exclude_set = set(exclude or [])
-    selected: list[ImagePair] = []
-    for pair in pairs:
-        identifiers = pair_identifiers(pair)
-        if include_set and identifiers.isdisjoint(include_set):
-            continue
-        if exclude_set and not identifiers.isdisjoint(exclude_set):
-            continue
-        selected.append(pair)
-    return selected
-
-
-def pair_identifiers(pair: ImagePair) -> set[str]:
-    path = Path(pair.file_name)
-    identifiers = {pair.file_name, path.name, path.stem}
-    if str(pair.image_a["id"]) == str(pair.image_b["id"]):
-        identifiers.add(str(pair.image_a["id"]))
-    return identifiers
-
-
 def validate_output_paths(
     output_pattern: str,
     pairs: list[ImagePair],
@@ -475,118 +413,6 @@ def render_pair_image(
         source_ab="b",
     )
     save_rendered_image(base, out_path)
-
-
-def diff_annotations_for_pair(
-    pair: ImagePair,
-    coco_a: CocoDataset,
-    coco_b: CocoDataset,
-    config: RenderComboConfig,
-) -> DiffAnnotations:
-    anns_a = coco_a.anns_by_image_id.get(int(pair.image_a["id"]), [])
-    anns_b = coco_b.anns_by_image_id.get(int(pair.image_b["id"]), [])
-    matched_a, matched_b = matched_annotation_indexes(
-        anns_a,
-        anns_b,
-        coco_a,
-        coco_b,
-        iou_threshold=config.diff_iou_threshold,
-    )
-    return DiffAnnotations(
-        annotations_a=[ann for i, ann in enumerate(anns_a) if i not in matched_a],
-        annotations_b=[ann for i, ann in enumerate(anns_b) if i not in matched_b],
-    )
-
-
-def matched_annotation_indexes(
-    anns_a: list[dict[str, Any]],
-    anns_b: list[dict[str, Any]],
-    coco_a: CocoDataset,
-    coco_b: CocoDataset,
-    *,
-    iou_threshold: float,
-) -> tuple[set[int], set[int]]:
-    candidates: list[tuple[float, int, int]] = []
-    for index_a, ann_a in enumerate(anns_a):
-        category_a = annotation_category_key(ann_a, coco_a)
-        bbox_a = ann_a.get("bbox")
-        if category_a is None or not valid_bbox(bbox_a):
-            continue
-        for index_b, ann_b in enumerate(anns_b):
-            if category_a != annotation_category_key(ann_b, coco_b):
-                continue
-            bbox_b = ann_b.get("bbox")
-            if not valid_bbox(bbox_b):
-                continue
-            iou = bbox_iou(bbox_a, bbox_b)
-            if iou >= iou_threshold:
-                candidates.append((iou, index_a, index_b))
-
-    candidates.sort(
-        key=lambda item: (
-            -item[0],
-            annotation_sort_id(anns_a[item[1]]),
-            annotation_sort_id(anns_b[item[2]]),
-            item[1],
-            item[2],
-        )
-    )
-    matched_a: set[int] = set()
-    matched_b: set[int] = set()
-    for _iou, index_a, index_b in candidates:
-        if index_a in matched_a or index_b in matched_b:
-            continue
-        matched_a.add(index_a)
-        matched_b.add(index_b)
-    return matched_a, matched_b
-
-
-def annotation_category_key(
-    annotation: dict[str, Any],
-    dataset: CocoDataset,
-) -> str | None:
-    category_id = annotation.get("category_id")
-    if category_id is None:
-        return None
-    category = dataset.categories_by_id.get(int(category_id))
-    if category and category.get("name") is not None:
-        return str(category["name"]).casefold()
-    return f"id:{int(category_id)}"
-
-
-def valid_bbox(value: Any) -> bool:
-    if not isinstance(value, list) or len(value) != 4:
-        return False
-    try:
-        x, y, width, height = [float(part) for part in value]
-    except (TypeError, ValueError):
-        return False
-    return width >= 0 and height >= 0 and all(
-        part == part for part in (x, y, width, height)
-    )
-
-
-def bbox_iou(bbox_a: Any, bbox_b: Any) -> float:
-    ax, ay, aw, ah = [float(part) for part in bbox_a]
-    bx, by, bw, bh = [float(part) for part in bbox_b]
-    ax2 = ax + aw
-    ay2 = ay + ah
-    bx2 = bx + bw
-    by2 = by + bh
-    intersection_w = max(0.0, min(ax2, bx2) - max(ax, bx))
-    intersection_h = max(0.0, min(ay2, by2) - max(ay, by))
-    intersection = intersection_w * intersection_h
-    union = aw * ah + bw * bh - intersection
-    if union <= 0.0:
-        return 0.0
-    return intersection / union
-
-
-def annotation_sort_id(annotation: dict[str, Any]) -> tuple[int, str]:
-    value = annotation.get("id")
-    if isinstance(value, int):
-        return (0, f"{value:020d}")
-    return (1, str(value))
 
 
 def with_pair_annotations(

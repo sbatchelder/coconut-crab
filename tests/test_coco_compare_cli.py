@@ -4,9 +4,11 @@ from pathlib import Path
 
 from coconut_crab.compare import cli as combo_cli
 from coconut_crab.compare.config import load_combo_toml, render_combo_config_from_values
-from coconut_crab.compare.render import (
+from coconut_crab.compare.diff_engine import (
     ImagePair,
     diff_annotations_for_pair,
+)
+from coconut_crab.compare.render import (
     load_combo_side_config,
 )
 from coconut_crab.render import cli as render_cli
@@ -39,8 +41,9 @@ def test_render_combo_example_config_creates_outputs(tmp_path: Path, capsys):
 
     code = combo_cli.main(
         [
+            "render",
             "-c",
-            "examples/configs/render-combo.example.toml",
+            "examples/configs/compare-render.example.toml",
             "--output",
             str(output),
             "--color-a",
@@ -66,6 +69,7 @@ def test_render_combo_direct_coco_args_create_outputs(tmp_path: Path, capsys):
 
     code = combo_cli.main(
         [
+            "render",
             "--coco-a",
             "examples/coco/coco_b.json",
             "--coco-b",
@@ -93,6 +97,7 @@ def test_render_combo_direct_coco_args_create_outputs(tmp_path: Path, capsys):
 def test_render_combo_direct_coco_args_require_image_root(capsys):
     code = combo_cli.main(
         [
+            "render",
             "--coco-a",
             "examples/coco/coco_b.json",
             "--coco-b",
@@ -105,6 +110,45 @@ def test_render_combo_direct_coco_args_require_image_root(capsys):
 
     assert code == 2
     assert "--image-root" in captured.err
+
+
+def test_coco_compare_default_inspect_reports_differences(capsys):
+    code = combo_cli.main(
+        [
+            "examples/coco/coco_b.json",
+            "examples/coco/coco_c.json",
+        ]
+    )
+    captured = capsys.readouterr()
+
+    assert code == 0
+    assert "Images:" in captured.out
+    assert "Annotations:" in captured.out
+    assert "matched=0" in captured.out
+    assert "A-only=5" in captured.out
+    assert "B-only=5" in captured.out
+
+
+def test_coco_compare_inspect_json_output(tmp_path: Path, capsys):
+    output = tmp_path / "compare.json"
+
+    code = combo_cli.main(
+        [
+            "inspect",
+            "examples/coco/coco_b.json",
+            "examples/coco/coco_c.json",
+            "--format",
+            "json",
+            "--output",
+            str(output),
+        ]
+    )
+    captured = capsys.readouterr()
+
+    assert code == 0
+    assert captured.out == ""
+    assert '"matched": 0' in output.read_text()
+    assert '"a_only": 5' in output.read_text()
 
 
 def test_render_combo_config_accepts_color_overrides(tmp_path: Path):
@@ -246,11 +290,11 @@ def test_render_combo_diff_only_uses_category_aware_bbox_matching():
         ImagePair("image.png", image_a=image_a, image_b=image_b),
         coco_a,
         coco_b,
-        config,
+        iou_threshold=config.diff_iou_threshold,
     )
 
-    assert [ann["id"] for ann in diff.annotations_a] == [2, 3]
-    assert [ann["id"] for ann in diff.annotations_b] == [5, 6]
+    assert [ann["id"] for ann in diff.annotations_a_only] == [2, 3]
+    assert [ann["id"] for ann in diff.annotations_b_only] == [5, 6]
 
 
 def test_render_combo_diff_only_rejects_enabled_masks(tmp_path: Path, capsys):
@@ -267,6 +311,7 @@ def test_render_combo_diff_only_rejects_enabled_masks(tmp_path: Path, capsys):
 
     code = combo_cli.main(
         [
+            "render",
             "-c",
             str(config),
             "--diff-only",

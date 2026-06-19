@@ -6,7 +6,7 @@ Installable COCO inspection and comparison tools.
 
 - `coco-inspect`: inspect one COCO JSON file.
 - `coco-render`: render one COCO file over its images.
-- `coco-render-combo`: render two COCO files over shared image filenames.
+- `coco-compare`: compare two COCO files, or render paired differences.
 
 ## Layout
 
@@ -17,7 +17,7 @@ coconut-crab/
 │   │   ├── render-a.example.toml
 │   │   ├── render-b.example.toml
 │   │   ├── render-c.example.toml
-│   │   └── render-combo.example.toml
+│   │   └── compare-render.example.toml
 │   ├── coco/
 │   │   ├── coco_a.json
 │   │   ├── coco_b.json
@@ -27,7 +27,7 @@ coconut-crab/
 │   │       └── image2.png
 │   └── outputs/
 │       ├── coco-render/
-│       └── coco-render-combo/
+│       └── coco-compare-render/
 ├── src/
 │   └── coconut_crab/
 │       ├── compare/
@@ -211,45 +211,63 @@ match a standard field, output patterns look in the image object and then
 the image object, and `image.meta`, in that order. Ambiguous field names that
 differ only by case raise an error.
 
-## COCO Render Combo
+## COCO Compare
 
-`coco-render-combo` renders two COCO files together. Image matching is always by
-`file_name`. The usual mode configures each side with a normal render TOML;
-combo rendering ignores the side `output` values and requires its own
-`-o/--output` pattern. The two render TOMLs must use the same `image_root`.
-
-For quick comparisons, direct mode skips side render TOMLs and uses default
-render styling:
+`coco-compare` compares two COCO files. The default subcommand is `inspect`,
+which prints a non-rendering difference report. Images are matched by
+`file_name`; annotations inside common images are matched one-to-one by
+same-category bbox IoU. The default IoU threshold is `1.0`.
 
 ```bash
-coco-render-combo \
+coco-compare examples/coco/coco_b.json examples/coco/coco_c.json
+coco-compare inspect examples/coco/coco_b.json examples/coco/coco_c.json --format json
+coco-compare inspect \
+  --coco-a examples/coco/coco_b.json \
+  --coco-b examples/coco/coco_c.json \
+  --include image1
+```
+
+The summary report includes image counts, annotation counts, category counts,
+and by-image / by-category matched, A-only, and B-only totals. JSON output
+also includes matched and unmatched annotation records. 
+
+`coco-compare render` renders two COCO files together. The usual mode
+configures each side with a normal render TOML; compare rendering ignores the
+side `output` values and requires its own `-o/--output` pattern. The two render
+TOMLs must use the same `image_root`.
+
+For quick visual comparisons, direct render mode skips side render TOMLs and
+uses default render styling:
+
+```bash
+coco-compare render \
   --coco-a examples/coco/coco_b.json \
   --coco-b examples/coco/coco_c.json \
   --image-root examples/coco \
-  -o 'examples/outputs/coco-render-combo/{FILE_STEM}.png' \
+  -o 'examples/outputs/coco-compare-render/{FILE_STEM}.png' \
   --color-a cyan \
   --color-b red \
   --clobber
 ```
 
-Combo output fields use the shared standard image fields; nonstandard image
-fields may come from either side, but conflicting values raise an error.
+Compare render output fields use the shared standard image fields; nonstandard
+image fields may come from either side, but conflicting values raise an error.
 
 ```bash
-coco-render-combo -c examples/configs/render-combo.example.toml
+coco-compare render -c examples/configs/compare-render.example.toml
 
-coco-render-combo \
+coco-compare render \
   --render-a examples/configs/render-b.example.toml \
   --render-b examples/configs/render-c.example.toml \
   --coco-a examples/coco/coco_b.json \
   --coco-b examples/coco/coco_c.json \
-  -o 'examples/outputs/coco-render-combo/{FILE_STEM}.png' \
+  -o 'examples/outputs/coco-compare-render/{FILE_STEM}.png' \
   --color-a bbox cyan \
   --color-b mask 0.45 \
   --clobber
 
-coco-render-combo \
-  -c examples/configs/render-combo.example.toml \
+coco-compare render \
+  -c examples/configs/compare-render.example.toml \
   --diff-only \
   --diff-iou-threshold 1.0
 ```
@@ -259,15 +277,15 @@ side. `--color-a bbox COLOR` forces only side A bbox colors, and
 `--color-b mask COLOR` forces only side B mask colors, unless `COLOR` is a float
 from 0 to 1, in which case it sets mask opacity.
 
-Combo TOML can also override side render behavior after each side render config
-is loaded:
+Compare render TOML can also override side render behavior after each side
+render config is loaded:
 
 ```toml
 render_a = "examples/configs/render-b.example.toml"
 render_b = "examples/configs/render-c.example.toml"
 coco_a = "examples/coco/coco_b.json"
 coco_b = "examples/coco/coco_c.json"
-output = "examples/outputs/coco-render-combo/{FILE_STEM}.png"
+output = "examples/outputs/coco-compare-render/{FILE_STEM}.png"
 mask_enable = false
 text = "{CATEGORY}:{OBJ_ID}"
 diff_only = true
@@ -283,15 +301,15 @@ bbox = "red"
 text_align = "bottom-left-outside"
 ```
 
-Top-level combo `bbox_enable`, `mask_enable`, `invert_mask`, `text`,
+Top-level compare render `bbox_enable`, `mask_enable`, `invert_mask`, `text`,
 `diff_only`, and `diff_iou_threshold`
 override those fields for both sides. `[style-a]` and `[style-b]` support the
-same style keys as `[style]` in single-render configs. In combo style sections,
-`bbox = ...` and `mask = ...` force all bbox/mask colors for that side,
+same style keys as `[style]` in single-render configs. In compare render style
+sections, `bbox = ...` and `mask = ...` force all bbox/mask colors for that side,
 overriding label-specific colors from the side render TOML.
 
-With `diff_only = true` or `--diff-only`, combo render draws only annotations
-that do not have a same-category bbox IoU match on the other side. Matching is
-one-to-one and category-aware. The default `diff_iou_threshold` is `1.0`.
-Mask-aware diffing is not implemented yet; use `mask_enable = false` with
-diff-only rendering.
+With `diff_only = true` or `--diff-only`, compare render draws only
+annotations that do not have a same-category bbox IoU match on the other side.
+Matching is one-to-one and category-aware. The default `diff_iou_threshold` is
+`1.0`. Mask-aware diffing is not implemented yet; use `mask_enable = false`
+with diff-only rendering.

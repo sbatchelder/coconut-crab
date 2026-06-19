@@ -84,7 +84,7 @@ def load_combo_toml(path: str | Path | None) -> dict[str, Any]:
 
     unknown = sorted(set(values) - ALLOWED_KEYS)
     if unknown:
-        raise ConfigError(f"Unknown render-combo config field(s): {', '.join(unknown)}")
+        raise ConfigError(f"Unknown compare-render config field(s): {', '.join(unknown)}")
     for key in ("style-a", "style-b"):
         if key in values and not isinstance(values[key], dict):
             raise ConfigError(f"{key} must be a TOML table")

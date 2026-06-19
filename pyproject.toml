@@ -18,7 +18,7 @@ dependencies = [
 [project.scripts]
 coco-inspect = "coconut_crab.inspect.cli:main"
 coco-render = "coconut_crab.render.cli:main"
-coco-render-combo = "coconut_crab.compare.cli:main"
+coco-compare = "coconut_crab.compare.cli:main"
 
 [project.optional-dependencies]
 dev = [
