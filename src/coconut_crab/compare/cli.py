@@ -27,13 +27,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--clobber", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--dry-run", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument(
-        "--color",
+        "--color-a",
         action="append",
         nargs="+",
         help=(
-            "Override colors: SIDE COLOR or SIDE {bbox,mask} COLOR. "
+            "Override side A colors: COLOR or {bbox,mask} COLOR. "
             "For mask, COLOR may be an opacity from 0 to 1."
         ),
+    )
+    parser.add_argument(
+        "--color-b",
+        action="append",
+        nargs="+",
+        help=(
+            "Override side B colors: COLOR or {bbox,mask} COLOR. "
+            "For mask, COLOR may be an opacity from 0 to 1."
+        ),
+    )
+    parser.add_argument(
+        "--color",
+        action="append",
+        nargs="+",
+        help=argparse.SUPPRESS,
     )
 
     args = parser.parse_args(argv)

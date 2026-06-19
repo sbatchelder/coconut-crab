@@ -88,7 +88,18 @@ def load_combo_toml(path: str | Path | None) -> dict[str, Any]:
 def namespace_combo_overrides(args: Any) -> dict[str, Any]:
     values = vars(args).copy()
     values.pop("config", None)
+    color = list(values.pop("color", None) or [])
+    color.extend(side_color_overrides("a", values.pop("color_a", None)))
+    color.extend(side_color_overrides("b", values.pop("color_b", None)))
+    if color:
+        values["color"] = color
     return {key: value for key, value in values.items() if value is not None}
+
+
+def side_color_overrides(side: str, entries: Any) -> list[list[str]]:
+    if entries is None:
+        return []
+    return [[side, *[str(part) for part in entry]] for entry in entries]
 
 
 def render_combo_config_from_values(values: dict[str, Any]) -> RenderComboConfig:
@@ -174,7 +185,7 @@ def parse_color_overrides(value: Any) -> list[ColorOverride]:
 
 def parse_color_override(value: Any) -> ColorOverride:
     if not isinstance(value, list):
-        raise ConfigError("--color expects SIDE COLOR or SIDE TARGET COLOR")
+        raise ConfigError("color override expects SIDE COLOR or SIDE TARGET COLOR")
     parts = [str(part) for part in value]
     if len(parts) == 2:
         side, color = parts
@@ -186,14 +197,14 @@ def parse_color_override(value: Any) -> ColorOverride:
         target = target.lower()
         if target not in COLOR_TARGETS:
             raise ConfigError(
-                f"--color target must be one of: {', '.join(COLOR_TARGETS)}"
+                f"color override target must be one of: {', '.join(COLOR_TARGETS)}"
             )
         return ColorOverride(side=side, target=target, value=color)
-    raise ConfigError("--color expects SIDE COLOR or SIDE TARGET COLOR")
+    raise ConfigError("color override expects SIDE COLOR or SIDE TARGET COLOR")
 
 
 def normalize_side(value: str) -> str:
     side = value.lower()
     if side not in SIDES:
-        raise ConfigError(f"--color side must be one of: {', '.join(SIDES)}")
+        raise ConfigError(f"color override side must be one of: {', '.join(SIDES)}")
     return side
