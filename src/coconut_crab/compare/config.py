@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ..common import normalize_list
+from ..common import normalize_list, parse_optional_template
 from ..render.config import ConfigError
 
 
@@ -31,6 +31,7 @@ class RenderComboConfig:
     bbox_enable: bool | None
     mask_enable: bool | None
     invert_mask: bool | None
+    text: str | None
     include: list[str] | None
     exclude: list[str] | None
     style_a: dict[str, Any]
@@ -50,6 +51,7 @@ DEFAULTS: dict[str, Any] = {
     "bbox_enable": None,
     "mask_enable": None,
     "invert_mask": None,
+    "text": None,
     "include": None,
     "exclude": None,
     "style-a": {},
@@ -142,6 +144,7 @@ def render_combo_config_from_values(values: dict[str, Any]) -> RenderComboConfig
         bbox_enable=parse_optional_bool(values.get("bbox_enable")),
         mask_enable=parse_optional_bool(values.get("mask_enable")),
         invert_mask=parse_optional_bool(values.get("invert_mask")),
+        text=parse_optional_template(values.get("text")),
         include=include,
         exclude=exclude,
         style_a=dict(values.get("style-a") or {}),

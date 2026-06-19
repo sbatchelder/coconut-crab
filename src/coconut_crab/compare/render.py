@@ -15,6 +15,7 @@ from ..render.config import (
     RenderConfig,
     check_case_ambiguous_keys,
     load_render_config,
+    parse_text_align,
     render_config_from_values,
     with_forced_style_color,
 )
@@ -171,6 +172,8 @@ def apply_render_overrides(
         values["mask_enable"] = combo_config.mask_enable
     if combo_config.invert_mask is not None:
         values["invert_mask"] = combo_config.invert_mask
+    if combo_config.text is not None:
+        values["text"] = combo_config.text
     if values:
         return replace(render_config, **values)
     return render_config
@@ -214,11 +217,14 @@ def apply_side_style_overrides(
             if text_size < 1:
                 raise ConfigError(f"{section_name}.text_size must be >= 1")
             style = replace(style, text_size=text_size)
-        elif folded == "text_location":
-            text_location = str(raw_value).lower()
-            if text_location not in {"top", "bottom"}:
-                raise ConfigError(f"{section_name}.text_location must be top or bottom")
-            style = replace(style, text_location=text_location)
+        elif folded in {"text_align", "text_location"}:
+            style = replace(
+                style,
+                text_align=parse_text_align(
+                    raw_value,
+                    field_name=f"{section_name}.text_align",
+                ),
+            )
         elif folded.startswith("bbox_"):
             set_label_color(bbox_label_colors, key[5:], raw_value, section_name)
         elif folded.startswith("mask_"):

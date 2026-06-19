@@ -176,7 +176,7 @@ mask = "#48cae4"
 opacity = 0.32
 line_weight = 3
 text_size = 13
-text_location = "top"
+text_align = "top-left-outside"
 tooth = "#f8961e"
 mask_denticle = "#80ed99"
 bbox_other = "#9d4edd"
@@ -185,8 +185,10 @@ bbox_other = "#9d4edd"
 Style fields are case-insensitive. `LABEL` overrides default bbox and mask
 colors for that category. `bbox_LABEL` overrides bbox color only, and
 `mask_LABEL` overrides mask color only. `opacity` is global and affects masks
-only. `text_location` is `top` or `bottom`; both positions are clamped inside
-the image.
+only. `text_align` combines one vertical keyword (`top` or `bottom`), one
+horizontal keyword (`left`, `right`, or `center`), and one placement keyword
+(`outside` or `inside`). Omitted keywords default to `top-left-outside`, and
+the final text box is clamped inside the image.
 
 Output pattern standard fields:
 
@@ -262,19 +264,20 @@ coco_a = "examples/coco/coco_b.json"
 coco_b = "examples/coco/coco_c.json"
 output = "examples/outputs/coco-render-combo/{FILE_STEM}.png"
 mask_enable = false
+text = "{CATEGORY}:{OBJ_ID}"
 clobber = true
 
 [style-a]
 bbox = "cyan"
-text_location = "top"
+text_align = "top-left-outside"
 
 [style-b]
 bbox = "red"
-text_location = "bottom"
+text_align = "bottom-left-outside"
 ```
 
-Top-level combo `bbox_enable`, `mask_enable`, and `invert_mask` override those
-fields for both sides. `[style-a]` and `[style-b]` support the same style keys
-as `[style]` in single-render configs. In combo style sections, `bbox = ...`
-and `mask = ...` force all bbox/mask colors for that side, overriding
-label-specific colors from the side render TOML.
+Top-level combo `bbox_enable`, `mask_enable`, `invert_mask`, and `text`
+override those fields for both sides. `[style-a]` and `[style-b]` support the
+same style keys as `[style]` in single-render configs. In combo style sections,
+`bbox = ...` and `mask = ...` force all bbox/mask colors for that side,
+overriding label-specific colors from the side render TOML.

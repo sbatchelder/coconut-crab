@@ -15,6 +15,6 @@ bbox = "#0077b6"
 opacity = 0.30
 line_weight = 3
 text_size = 13
-text_location = "top"
+text_align = "top-left-outside"
 tooth = "#f77f00"
 bbox_denticle = "#2a9d8f"

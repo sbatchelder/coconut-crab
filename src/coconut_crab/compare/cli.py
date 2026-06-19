@@ -24,6 +24,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-o", "--output", help="Per-image combo output pattern")
     parser.add_argument("--include", nargs="+", help="Render only matching common images")
     parser.add_argument("--exclude", nargs="+", help="Skip matching common images")
+    parser.add_argument("--text", help="Annotation text pattern for both sides")
     parser.add_argument("--clobber", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--dry-run", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument(

@@ -412,20 +412,41 @@ def draw_annotation_text(
 
     pad_x = 3
     pad_y = 2
-    if config.style.text_location == "bottom":
+    background_width = text_width + pad_x * 2
+    background_height = text_height + pad_y * 2
+    vertical, horizontal, placement = config.style.text_align.split("-")
+
+    if placement == "inside":
+        if vertical == "bottom":
+            text_y = y + h - background_height - 2
+        else:
+            text_y = y + 2
+    elif vertical == "bottom":
         text_y = y + h + 2
     else:
-        text_y = y - text_height - (pad_y * 2) - 2
-    text_x = x
+        text_y = y - background_height - 2
 
-    text_x = max(0, min(int(round(text_x)), image_size[0] - text_width - pad_x * 2))
-    text_y = max(0, min(int(round(text_y)), image_size[1] - text_height - pad_y * 2))
+    if horizontal == "right":
+        text_x = x + w - background_width
+    elif horizontal == "center":
+        text_x = x + (w - background_width) / 2
+    else:
+        text_x = x
+
+    if placement == "inside":
+        if horizontal == "right":
+            text_x -= 2
+        elif horizontal == "left":
+            text_x += 2
+
+    text_x = max(0, min(int(round(text_x)), image_size[0] - background_width))
+    text_y = max(0, min(int(round(text_y)), image_size[1] - background_height))
 
     background = (
         text_x,
         text_y,
-        text_x + text_width + pad_x * 2,
-        text_y + text_height + pad_y * 2,
+        text_x + background_width,
+        text_y + background_height,
     )
     draw.rectangle(background, fill=(0, 0, 0, 180))
     draw.text(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -14,7 +15,13 @@ class ConfigError(ValueError):
     pass
 
 
-TEXT_LOCATIONS = ("top", "bottom")
+TEXT_ALIGN_VERTICALS = {"top", "bottom"}
+TEXT_ALIGN_HORIZONTALS = {"left", "right", "center"}
+TEXT_ALIGN_PLACEMENTS = {"outside", "inside"}
+TEXT_ALIGN_KEYWORDS = (
+    TEXT_ALIGN_VERTICALS | TEXT_ALIGN_HORIZONTALS | TEXT_ALIGN_PLACEMENTS
+)
+DEFAULT_TEXT_ALIGN = "top-left-outside"
 
 
 @dataclass(frozen=True)
@@ -28,7 +35,7 @@ class RenderStyle:
     mask_label_colors: dict[str, str] | None = None
     line_weight: int = 3
     text_size: int = 12
-    text_location: str = "top"
+    text_align: str = DEFAULT_TEXT_ALIGN
     bbox_forced_color: str | None = None
     mask_forced_color: str | None = None
 
@@ -98,6 +105,7 @@ KNOWN_STYLE_KEYS = {
     "mask",
     "line_weight",
     "text_size",
+    "text_align",
     "text_location",
 }
 
@@ -189,11 +197,12 @@ def parse_style(value: dict[str, Any]) -> RenderStyle:
 
     style_lookup = {str(key).casefold(): (str(key), raw) for key, raw in value.items()}
 
-    text_location = str(
-        style_lookup.get("text_location", ("text_location", "top"))[1] or "top"
-    ).lower()
-    if text_location not in TEXT_LOCATIONS:
-        raise ConfigError(f"text_location must be one of: {', '.join(TEXT_LOCATIONS)}")
+    text_align = parse_text_align(
+        style_lookup.get("text_align", style_lookup.get("text_location"))[1]
+        if "text_align" in style_lookup or "text_location" in style_lookup
+        else None,
+        field_name="style.text_align",
+    )
 
     opacity = float(style_lookup.get("opacity", ("opacity", 0.28))[1])
     if not 0.0 <= opacity <= 1.0:
@@ -241,8 +250,56 @@ def parse_style(value: dict[str, Any]) -> RenderStyle:
         mask_label_colors=mask_label_colors,
         line_weight=line_weight,
         text_size=text_size,
-        text_location=text_location,
+        text_align=text_align,
     )
+
+
+def parse_text_align(value: Any, *, field_name: str = "text_align") -> str:
+    if value is None or value == "":
+        return DEFAULT_TEXT_ALIGN
+
+    tokens = [token.casefold() for token in re.split(r"[^A-Za-z0-9]+", str(value))]
+    tokens = [token for token in tokens if token]
+    if not tokens:
+        return DEFAULT_TEXT_ALIGN
+
+    verticals: set[str] = set()
+    horizontals: set[str] = set()
+    placements: set[str] = set()
+
+    for token in tokens:
+        if token not in TEXT_ALIGN_KEYWORDS:
+            allowed = ", ".join(
+                sorted(
+                    TEXT_ALIGN_VERTICALS
+                    | TEXT_ALIGN_HORIZONTALS
+                    | TEXT_ALIGN_PLACEMENTS
+                )
+            )
+            raise ConfigError(
+                f"{field_name} has unknown keyword {token!r}; expected one of: {allowed}"
+            )
+        if token in TEXT_ALIGN_VERTICALS:
+            verticals.add(token)
+        elif token in TEXT_ALIGN_HORIZONTALS:
+            horizontals.add(token)
+        elif token in TEXT_ALIGN_PLACEMENTS:
+            placements.add(token)
+
+    if len(verticals) > 1:
+        raise ConfigError(f"{field_name} cannot include both top and bottom")
+    if len(horizontals) > 1:
+        raise ConfigError(
+            f"{field_name} can include only one of left, right, center"
+        )
+    if len(placements) > 1:
+        raise ConfigError(f"{field_name} cannot include both outside and inside")
+
+    vertical = next(iter(verticals), "top")
+    horizontal = next(iter(horizontals), "left")
+    placement = next(iter(placements), "outside")
+
+    return f"{vertical}-{horizontal}-{placement}"
 
 
 def add_label_style(

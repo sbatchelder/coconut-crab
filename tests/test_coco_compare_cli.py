@@ -6,6 +6,7 @@ from coconut_crab.compare import cli as combo_cli
 from coconut_crab.compare.config import load_combo_toml, render_combo_config_from_values
 from coconut_crab.compare.render import load_combo_side_config
 from coconut_crab.render import cli as render_cli
+from coconut_crab.render.config import ConfigError, parse_style, parse_text_align
 
 
 def test_render_example_config_creates_outputs(tmp_path: Path, capsys):
@@ -139,3 +140,40 @@ def test_render_combo_style_sections_force_side_colors():
     assert render_a.style.color_for("tooth", "mask") == "cyan"
     assert render_b.style.color_for("tooth", "bbox") == "red"
     assert render_b.style.color_for("tooth", "mask") == "red"
+
+
+def test_render_combo_top_level_text_overrides_both_sides():
+    config = render_combo_config_from_values(
+        {
+            "render_a": "examples/configs/render-b.example.toml",
+            "render_b": "examples/configs/render-c.example.toml",
+            "output": "examples/outputs/{FILE_STEM}.png",
+            "text": "{CATEGORY}:{OBJ_ID:03}",
+        }
+    )
+
+    render_a = load_combo_side_config(config, side="a")
+    render_b = load_combo_side_config(config, side="b")
+
+    assert render_a.text == "{CATEGORY}:{OBJ_ID:03}"
+    assert render_b.text == "{CATEGORY}:{OBJ_ID:03}"
+
+
+def test_text_align_parser_normalizes_partial_and_reordered_values():
+    assert parse_text_align(None) == "top-left-outside"
+    assert parse_text_align("inside") == "top-left-inside"
+    assert parse_text_align("right-bottom") == "bottom-right-outside"
+    assert parse_text_align("center inside bottom") == "bottom-center-inside"
+
+
+def test_text_align_parser_rejects_conflicting_keywords():
+    try:
+        parse_text_align("top-bottom")
+    except ConfigError as e:
+        assert "top and bottom" in str(e)
+    else:
+        raise AssertionError("expected ConfigError")
+
+
+def test_text_location_remains_supported_as_compatibility_alias():
+    assert parse_style({"text_location": "bottom"}).text_align == "bottom-left-outside"
