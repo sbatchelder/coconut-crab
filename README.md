@@ -185,7 +185,8 @@ bbox_other = "#9d4edd"
 Style fields are case-insensitive. `LABEL` overrides default bbox and mask
 colors for that category. `bbox_LABEL` overrides bbox color only, and
 `mask_LABEL` overrides mask color only. `opacity` is global and affects masks
-only.
+only. `text_location` is `top` or `bottom`; both positions are clamped inside
+the image.
 
 Output pattern standard fields:
 
@@ -210,10 +211,25 @@ differ only by case raise an error.
 
 ## COCO Render Combo
 
-`coco-render-combo` renders two COCO files together. Each side is configured
-with a normal render TOML; combo rendering ignores the side `output` values and
-requires its own `-o/--output` pattern. Image matching is always by `file_name`,
-and the two render TOMLs must use the same `image_root`.
+`coco-render-combo` renders two COCO files together. Image matching is always by
+`file_name`. The usual mode configures each side with a normal render TOML;
+combo rendering ignores the side `output` values and requires its own
+`-o/--output` pattern. The two render TOMLs must use the same `image_root`.
+
+For quick comparisons, direct mode skips side render TOMLs and uses default
+render styling:
+
+```bash
+coco-render-combo \
+  --coco-a examples/coco/coco_b.json \
+  --coco-b examples/coco/coco_c.json \
+  --image-root examples/coco \
+  -o 'examples/outputs/coco-render-combo/{FILE_STEM}.png' \
+  --color-a cyan \
+  --color-b red \
+  --clobber
+```
+
 Combo output fields use the shared standard image fields; nonstandard image
 fields may come from either side, but conflicting values raise an error.
 
@@ -226,12 +242,39 @@ coco-render-combo \
   --coco-a examples/coco/coco_b.json \
   --coco-b examples/coco/coco_c.json \
   -o 'examples/outputs/coco-render-combo/{FILE_STEM}.png' \
-  --color a bbox cyan \
-  --color b mask 0.45 \
+  --color-a bbox cyan \
+  --color-b mask 0.45 \
   --clobber
 ```
 
-`--color SIDE COLOR` forces all bbox and mask colors for side `a` or `b`.
-`--color SIDE bbox COLOR` forces only bbox colors. `--color SIDE mask COLOR`
-forces only mask colors, unless `COLOR` is a float from 0 to 1, in which case
-it sets mask opacity.
+`--color-a COLOR` and `--color-b COLOR` force all bbox and mask colors for that
+side. `--color-a bbox COLOR` forces only side A bbox colors, and
+`--color-b mask COLOR` forces only side B mask colors, unless `COLOR` is a float
+from 0 to 1, in which case it sets mask opacity.
+
+Combo TOML can also override side render behavior after each side render config
+is loaded:
+
+```toml
+render_a = "examples/configs/render-b.example.toml"
+render_b = "examples/configs/render-c.example.toml"
+coco_a = "examples/coco/coco_b.json"
+coco_b = "examples/coco/coco_c.json"
+output = "examples/outputs/coco-render-combo/{FILE_STEM}.png"
+mask_enable = false
+clobber = true
+
+[style-a]
+bbox = "cyan"
+text_location = "top"
+
+[style-b]
+bbox = "red"
+text_location = "bottom"
+```
+
+Top-level combo `bbox_enable`, `mask_enable`, and `invert_mask` override those
+fields for both sides. `[style-a]` and `[style-b]` support the same style keys
+as `[style]` in single-render configs. In combo style sections, `bbox = ...`
+and `mask = ...` force all bbox/mask colors for that side, overriding
+label-specific colors from the side render TOML.
