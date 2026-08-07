@@ -658,7 +658,7 @@ def resolve_image_path(image: dict[str, Any], image_root: Path) -> Path:
 def save_rendered_image(image: Image.Image, out_path: Path) -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if out_path.suffix.lower() in {".jpg", ".jpeg"}:
-        image.convert("RGB").save(out_path)
+        image.convert("RGB").save(out_path, subsampling=0)
     else:
         image.save(out_path)
 
