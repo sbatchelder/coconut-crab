@@ -44,6 +44,21 @@ small fixtures for command examples and tests.
 
 ## Installation
 
+### Nix / NixOS
+
+A `flake.nix` is provided. Enter the dev shell with:
+
+```bash
+nix develop
+```
+
+This pins Python 3.11, provides the system libraries needed by compiled
+packages (pycocotools, Pillow), creates `.venv`, and runs
+`pip install -e '.[dev]'` automatically on first entry. Subsequent shell
+entries skip the install and activate the existing venv in under a second.
+
+### Manual (virtualenv)
+
 From this directory:
 
 ```bash
