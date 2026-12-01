@@ -150,6 +150,11 @@ before computing this value.
 be used to narrow the list.
 
 Image filters match COCO image ID, `file_name`, basename, or filename stem.
+
+`invert_mask = true` fills everything *except* the segmentation. With
+`invert_mask_scope = "image"` (the default) that is the whole image. With
+`"bbox"` it is only the annotation's bbox, which tints the area around an
+object without recolouring the object itself (CLI: `--invert-mask-scope bbox`).
 Category filters match category ID or category name.
 
 ```bash
@@ -180,6 +185,7 @@ output = "examples/outputs/coco-render/{FILE_STEM}.b.png"
 bbox_enable = true
 mask_enable = true
 invert_mask = false
+invert_mask_scope = "image"
 text = "{CATEGORY}:{OBJ_ID}"
 clobber = true
 dry_run = false

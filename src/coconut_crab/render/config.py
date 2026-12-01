@@ -78,6 +78,7 @@ class RenderConfig:
     bbox_enable: bool
     mask_enable: bool
     invert_mask: bool
+    invert_mask_scope: str
     text: str | None
     style: RenderStyle
 
@@ -93,6 +94,7 @@ DEFAULTS: dict[str, Any] = {
     "bbox_enable": True,
     "mask_enable": True,
     "invert_mask": False,
+    "invert_mask_scope": "image",
     "text": None,
     "style": {},
 }
@@ -187,6 +189,7 @@ def render_config_from_values(values: dict[str, Any]) -> RenderConfig:
         bbox_enable=parse_bool(values.get("bbox_enable")),
         mask_enable=parse_bool(values.get("mask_enable")),
         invert_mask=parse_bool(values.get("invert_mask")),
+        invert_mask_scope=parse_invert_mask_scope(values.get("invert_mask_scope")),
         text=parse_optional_template(values.get("text")),
         style=parse_style(values.get("style") or {}),
     )
@@ -319,6 +322,21 @@ def parse_optional_color(value: Any) -> str | None:
         return None
     text = str(value)
     return text or None
+
+
+INVERT_MASK_SCOPES = ("image", "bbox")
+
+
+def parse_invert_mask_scope(value: Any) -> str:
+    """Where an inverted mask is drawn: the whole image, or only inside the bbox."""
+    if value is None or value == "":
+        return "image"
+    scope = str(value).casefold()
+    if scope not in INVERT_MASK_SCOPES:
+        raise ConfigError(
+            f"invert_mask_scope must be one of {', '.join(INVERT_MASK_SCOPES)}, got: {value!r}"
+        )
+    return scope
 
 
 def parse_bool(value: Any) -> bool:

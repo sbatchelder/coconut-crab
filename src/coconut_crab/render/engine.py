@@ -320,11 +320,23 @@ def draw_annotation_mask(
         return
     if config.invert_mask:
         mask = ImageChops.invert(mask)
+        if config.invert_mask_scope == "bbox":
+            mask = ImageChops.multiply(mask, bbox_mask(ann.get("bbox"), image.size))
 
     alpha = int(round(255 * config.style.opacity))
     overlay = Image.new("RGBA", image.size, (*color, 0))
     overlay.putalpha(mask.point(lambda p: alpha if p else 0))
     image.alpha_composite(overlay)
+
+
+def bbox_mask(bbox: Any, size: tuple[int, int]) -> Image.Image:
+    """L-mode mask that is 255 inside a COCO [x, y, w, h] bbox and 0 elsewhere."""
+    mask = Image.new("L", size, 0)
+    if bbox and len(bbox) == 4:
+        x, y, w, h = (float(v) for v in bbox)
+        if w > 0 and h > 0:
+            ImageDraw.Draw(mask).rectangle([x, y, x + w - 1, y + h - 1], fill=255)
+    return mask
 
 
 def segmentation_mask(segmentation: Any, size: tuple[int, int]) -> Image.Image | None:

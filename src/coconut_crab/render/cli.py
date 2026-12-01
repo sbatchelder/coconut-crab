@@ -52,6 +52,13 @@ def main(argv: list[str] | None = None) -> int:
         type=_parse_bool,
         help="Invert rendered segmentation masks. Bare flag means true.",
     )
+    parser.add_argument(
+        "--invert-mask-scope",
+        choices=["image", "bbox"],
+        default=None,
+        help="Area an inverted mask covers: the whole image (default) or only the "
+        "annotation's bbox, which tints around the object without recolouring it.",
+    )
     parser.add_argument("--text", help="Annotation text pattern")
     parser.add_argument("--clobber", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--dry-run", action=argparse.BooleanOptionalAction, default=None)
